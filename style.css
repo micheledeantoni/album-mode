@@ -1,0 +1,49 @@
+.album-mode-card {
+    background: #181818;
+    color: var(--spice-text, #fff);
+    padding: 16px;
+    border: 0;
+    border-radius: 8px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.album-mode-card:hover {
+    background: #282828;
+}
+
+.album-mode-card:focus-visible {
+    outline: 2px solid var(--spice-text, #fff);
+    outline-offset: 3px;
+}
+
+.album-mode-card:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.album-mode-title,
+.album-mode-artists {
+    display: block;
+}
+
+.album-mode-title {
+    margin-top: 12px;
+    font-weight: 700;
+}
+
+.album-mode-artists {
+    margin-top: 8px;
+    color: var(--spice-subtext, #b3b3b3);
+}
+
+.album-mode-play {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 8px 16px;
+    border-radius: 24px;
+    background: var(--spice-button, #1ed760);
+    color: #000;
+    font-weight: 700;
+}

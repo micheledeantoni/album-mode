@@ -12,6 +12,39 @@ function AlbumMode() {
     const [albums, setAlbums] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState(null);
+    const [playbackError, setPlaybackError] = React.useState(null);
+    const [startingAlbum, setStartingAlbum] = React.useState(null);
+    const playbackPending = React.useRef(false);
+
+    async function playAlbum(album) {
+        if (playbackPending.current) return;
+
+        const player = Spicetify.Player;
+        if (!player || ["setShuffle", "setRepeat", "playUri"].some(
+            method => typeof player[method] !== "function"
+        )) {
+            setPlaybackError("Album playback is unavailable. Try reloading Spotify.");
+            return;
+        }
+
+        playbackPending.current = true;
+        setStartingAlbum(album.uri);
+        setPlaybackError(null);
+
+        try {
+            await player.setShuffle(false);
+            await player.setRepeat(0);
+            await player.playUri(album.uri);
+        } catch (err) {
+            const status = err?.status ?? err?.statusCode ?? err?.response?.status;
+            setPlaybackError(Number(status) === 429
+                ? "Spotify is receiving too many requests. Wait a little before trying again."
+                : "Could not start this album. Please try again.");
+        } finally {
+            playbackPending.current = false;
+            setStartingAlbum(null);
+        }
+    }
 
     React.useEffect(() => {
         async function loadAlbums() {
@@ -72,6 +105,7 @@ function AlbumMode() {
 
         loading && h("p", null, "Loading albums..."),
         error && h("p", null, error),
+        playbackError && h("p", { role: "alert" }, playbackError),
 
         h(
             "div",
@@ -87,18 +121,20 @@ function AlbumMode() {
 
             albums.map(album =>
                 h(
-                    "div",
+                    "button",
                     {
                         key: album.uri,
-                        style: {
-                            background: "#181818",
-                            padding: "16px",
-                            borderRadius: "8px"
-                        }
+                        type: "button",
+                        className: "album-mode-card",
+                        onClick: () => playAlbum(album),
+                        disabled: startingAlbum !== null,
+                        "aria-label": `Play ${album.name} from the first track`,
+                        "aria-busy": startingAlbum === album.uri
                     },
 
                     h("img", {
                         src: album.coverArt?.sources?.[0]?.url,
+                        alt: "",
                         style: {
                             width: "100%",
                             aspectRatio: "1",
@@ -107,14 +143,19 @@ function AlbumMode() {
                         }
                     }),
 
-                    h("h3", {
-                        style: { marginTop: "12px" }
+                    h("span", {
+                        className: "album-mode-title"
                     }, album.name),
 
-                    h("p", {
-                        style: { color: "#b3b3b3" }
+                    h("span", {
+                        className: "album-mode-artists"
                     }, album.artists?.items
-                        ?.map(a => a.profile.name).join(", "))
+                        ?.map(a => a.profile.name).join(", ")),
+
+                    h("span", {
+                        className: "album-mode-play",
+                        "aria-hidden": true
+                    }, startingAlbum === album.uri ? "Starting…" : "▶ Play")
                 )
             )
         )
