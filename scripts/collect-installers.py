@@ -16,3 +16,9 @@ for file in sorted((root / 'installer/src-tauri/target/release/bundle').rglob('*
 if not checksums:
     raise SystemExit('No installer packages were built')
 (out / f'SHA256SUMS-{platform}.txt').write_text('\n'.join(checksums) + '\n')
+
+# Keep resolved dependencies with build artifacts for the source release audit.
+for crate in ['core', 'src-tauri']:
+    lock = root / 'installer' / crate / 'Cargo.lock'
+    if lock.is_file():
+        shutil.copy2(lock, out / f'Cargo-{crate}-{platform}.lock')

@@ -42,6 +42,11 @@ jobs:
         with:
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            installer/core
+            installer/src-tauri
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
@@ -70,3 +75,4 @@ jobs:
           path: .release/*
           if-no-files-found: error
           retention-days: 30
+          include-hidden-files: true
