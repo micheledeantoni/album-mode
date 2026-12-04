@@ -10,3 +10,4 @@ installer/src-tauri/resources/
 installer/src-tauri/gen/
 installer/src-tauri/icons/
 .release/
+__pycache__/
