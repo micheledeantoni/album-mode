@@ -32,3 +32,18 @@ The current binaries remain unsigned/not notarized as documented. A wider audien
 [Native builds and expanded installer checks](https://github.com/micheledeantoni/album-mode/actions/runs/47338978552) passed on Mac Apple Silicon, Mac Intel, Linux x64 and Windows x64. The suite includes 67 JavaScript checks (the real-CLI check runs separately in packaged builds), 17 isolated Rust engine tests, and four packaging tests. Each Mac also passed the actual copied-app diagnostic script with the bundled CLI. These counts describe coverage categories, not a probability that every real Spotify setup will work.
 
 The application release remains 0.3.0-preview.1: these changes add validation and documentation, not a new end-user feature requiring a reinstall.
+
+## Source consolidation
+
+The editable app now lives in `src/`; the committed `index.js` is generated without external build packages. The installer payload and `00-runtime` resolution contract are preserved. Development tooling is pinned in the root npm lockfile, and CI installs it before lint, formatting and test checks.
+
+Local validation after consolidation:
+
+- ESLint, Prettier, generated-file consistency and `git diff --check` passed.
+- 71 JavaScript tests passed, including the real Spicetify 2.46.7 directory-resolution regression. Six tests mount React in jsdom and exercise actual UI interactions/effect cleanup.
+- Four Python package-collection tests passed.
+- AST comparisons against the preceding revision confirmed unchanged UI, settings, route runtime, launcher and installer UI logic. The catalogue only lost the unused `artistJourney` wrapper/export. The session only changed its diagnostics condition to require explicit opt-in.
+- Removed 45 CSS declarations unconditionally superseded by later declarations for the same selectors/properties, preserving rule and media-query order.
+- Local runtime synchronized; native CLI selected `CustomApps/album-mode/00-runtime`. This is not a claim that the updated assets were applied inside Spotify.
+
+This consolidation does not resolve or newly verify real natural-end audio. Existing public preview installers remain a separate release from subsequent source changes.

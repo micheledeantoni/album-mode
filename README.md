@@ -183,11 +183,12 @@ Release years come from Spotify's date fields. A reissue may show its reissue ye
 ## Development and tests
 
 ```sh
+npm ci
 npm run check
 npm test
 ```
 
-No `npm install` is required. GitHub Actions runs syntax and isolated tests on native macOS, Ubuntu and Windows runners with Node.js 22 and 24. The test suite creates fake catalogues, players, settings and installation roots; it never signs into Spotify or plays audio.
+Development tools are installed with `npm ci`; downloaded installers and manual source installation need none of these packages. Edit the modules in `src/`, run `npm run format` and `npm run build`, then run the checks. The generated `index.js` is committed so installation keeps working without a build. See [the architecture guide](docs/ARCHITECTURE.md). GitHub Actions runs lint, formatting, generated-file consistency and isolated tests on native macOS, Ubuntu and Windows runners with Node.js 22 and 24. The test suite creates fake catalogues, players, settings and installation roots; it never signs into Spotify or plays audio.
 
 - [Test scope and manual smoke checks](docs/TESTING.md)
 - [Observed validation results, 2026-12-04](docs/VALIDATION-2026-12-04.md)

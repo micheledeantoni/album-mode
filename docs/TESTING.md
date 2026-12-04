@@ -6,16 +6,17 @@ The `Cross-platform checks` GitHub Actions workflow runs the same suite on `maco
 
 Installation tests create fresh temporary directories containing spaces. They check the copied runtime assets byte for byte, custom config roots, macOS/Linux/Windows path rules, repeat installations, preservation of other apps, dry runs, missing assets and registration/apply failures. The fake Spicetify runner records CLI arguments and deliberately injects errors. It does not validate the real CLI's permissions, native UI or Spotify packaging.
 
-Player tests run in isolated JavaScript VM contexts with fake GraphQL catalogues, settings, queues, events and clocks. They exercise sequence order, boundaries, failures, explicit queue preservation, preference restoration and diagnostics. UI tests inspect element trees and layout activation with simulated DOM surfaces. They do not measure real layout, renderer timing, network permissions, audio output or accessibility in the installed app.
+Player tests run in isolated JavaScript VM contexts with fake GraphQL catalogues, settings, queues, events and clocks. They exercise sequence order, boundaries, failures, explicit queue preservation, preference restoration and diagnostics. Listening-view tests mount real React components in jsdom and exercise click-to-focus, track visibility, completion, search persistence, stale search responses, startup failures, pending exit and effect cleanup. Separate small tests inspect album-card element trees and activate immersion against a simulated Spotify shell. They do not measure real layout, renderer timing, network permissions, audio output or accessibility in the installed app.
 
 Local command:
 
 ```sh
+npm ci
 npm run check
 npm test
 ```
 
-No extra packages or Docker daemon are needed.
+The lockfile pins development packages. No Docker daemon is needed. `npm run check` verifies that the generated app matches `src/`, runs ESLint against the complete deployed script and tooling, and checks source/CSS formatting. After source edits run `npm run format` then `npm run build`.
 
 ## Real-client evidence
 

@@ -38,9 +38,12 @@ On Linux, an optional explicit action requests administrator approval through `p
 
 ## Build
 
-Prerequisites: Rust stable, Node.js 22+, Python 3, and [Tauri's platform build dependencies](https://v2.tauri.app/start/prerequisites/).
+Prerequisites: Rust stable, Node.js 22.13+ or 24+, Python 3, and [Tauri's platform build dependencies](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
+npm ci
+npm run check
+npm test
 npm ci --prefix installer
 python scripts/prepare-installer.py darwin-arm64
 cd installer

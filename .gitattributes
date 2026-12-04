@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Review the editable src/ modules; the deployed entry point is reproducible.
+index.js linguist-generated=true

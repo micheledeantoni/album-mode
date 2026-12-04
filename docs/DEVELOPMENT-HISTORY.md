@@ -1,3 +1,5 @@
+> Historical investigation notes. This file preserves earlier implementation descriptions and test protocols; it is not the current setup guide. For current structure use [Architecture](ARCHITECTURE.md), for installation use the [README](../README.md), and for compatibility use [Testing](TESTING.md). The unresolved real-playback boundary findings below still apply. Diagnostics now require `globalThis.__ALBUM_MODE_DEBUG__ = true` before reproducing a problem; set it to `false` afterwards. Exports can contain listening history: review them before sharing.
+
 # Album Mode — intentional listening
 
 A Spicetify Custom App. No backend, catalogue service, build step, or added dependencies.

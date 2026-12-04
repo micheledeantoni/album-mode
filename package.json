@@ -4,11 +4,25 @@
   "private": true,
   "description": "An album-first listening space for Spotify desktop",
   "engines": {
-    "node": ">=22"
+    "node": "^22.13.0 || >=24"
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check album-mode-launcher.js && node --check scripts/install.cjs && node --check installer/ui/app.js",
-    "install:app": "node scripts/install.cjs"
+    "check": "node scripts/build.cjs --check && eslint . && npm run format:check",
+    "install:app": "node scripts/install.cjs",
+    "build": "node scripts/build.cjs",
+    "format": "prettier --write src style.css scripts/*.cjs tests/*.cjs album-mode-launcher.js installer/ui/app.js eslint.config.cjs",
+    "format:check": "prettier --check src style.css scripts/*.cjs tests/*.cjs album-mode-launcher.js installer/ui/app.js eslint.config.cjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "jsdom": "26.1.0",
+    "prettier": "3.10.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }
