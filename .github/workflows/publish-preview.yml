@@ -1,0 +1,27 @@
+name: Publish installer preview
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful Build desktop installers run ID
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: album-mode-preview-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify all platform packages and publish the preview
+        run: python scripts/publish-preview.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_RUN: ${{ inputs.build_run }}
