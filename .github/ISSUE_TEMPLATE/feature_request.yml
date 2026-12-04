@@ -1,0 +1,11 @@
+name: Suggest an improvement
+description: No Git experience needed. Tell us what would help.
+title: "Idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Explain the situation and what would make it easier. Sketches and screenshots are welcome.
+    validations:
+      required: true

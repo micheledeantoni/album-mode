@@ -763,7 +763,7 @@ function AlbumHome({ onPlay, starting }) {
     }, [artist]);
     function section(id, title, description, result, excluded = new Set()) {
         const items = result?.items?.filter(a => !excluded.has(a.uri)).slice(0, artist ? 1000 : 6) ?? [];
-        return h("section", { className: "album-mode-section", "aria-labelledby": id },
+        return h("section", { className: `album-mode-section${id === "artist-albums" ? "" : " album-mode-crate"}`, "aria-labelledby": id },
             h("div", { className: "album-mode-section-heading" }, h("span", { className: "album-mode-section-index", "aria-hidden": true }, id === "recent-albums" ? "01 / ON REPEAT" : id === "suggested-albums" ? "02 / FOR YOU" : id === "explore-albums" ? "03 / NEW DIRECTIONS" : "DISCOGRAPHY"), h("h2", { id }, title), h("p", null, description)),
             !result ? h("p", { role: "status" }, "Finding albums…") : result.error ? h("p", { role: "status" }, result.error)
                 : !items.length ? h("p", null, "No albums available here yet.") : null,
@@ -774,8 +774,8 @@ function AlbumHome({ onPlay, starting }) {
     const seen = new Set([...recentUris, ...(suggestions?.items ?? []).map(a => a.uri)]);
     const searching = query.trim().length > 0;
     return h(React.Fragment, null,
-        h("div", { className: "album-mode-intro" }, h("p", { className: "album-mode-eyebrow" }, "One album at a time"),
-            h("h2", null, "What will you listen to?"), h("p", null, "Return to a favourite, or find somewhere new to begin.")),
+        h("div", { className: "album-mode-intro" }, h("p", { className: "album-mode-eyebrow" }, "THE RECORD ROOM"),
+            h("h2", null, "Find your next record.")),
         h("div", { className: "album-mode-search" },
             h("label", { htmlFor: "album-artist-search" }, "Find albums by artist"),
             h("div", { className: "album-mode-search-field" },
@@ -792,10 +792,10 @@ function AlbumHome({ onPlay, starting }) {
                             h("button", { key: item.uri, type: "button", className: "album-mode-artist-choice", onClick: () => setArtist(item) },
                                 item.images?.[0]?.url && h("img", { src: item.images[0].url, alt: "" }), h("span", null, item.name))))))),
         artist ? section("artist-albums", `Albums by ${artist.name}`, "Full-length releases, from earliest to latest. Choose an album to listen from the beginning.", discography)
-            : !searching && h(React.Fragment, null,
-                section("recent-albums", "Recently listened", "Albums from your last 50 played tracks; a track listen does not mean you finished the album.", recent),
-                section("suggested-albums", "Albums you might like", "A selection from your Spotify home, with recent albums left out.", suggestions),
-                section("explore-albums", "A little further afield", explore?.seed ? `Related to ${explore.seed}, by other artists.` : "Follow an album into other artists' work.", explore, seen)));
+            : !searching && h("div", { className: "album-mode-crates" },
+                section("recent-albums", "Recently played", "Albums from your last 50 played tracks; a track listen does not mean you finished the album.", recent),
+                section("suggested-albums", "Selected for you", "A selection from your Spotify home, with recent albums left out.", suggestions),
+                section("explore-albums", "Further afield", explore?.seed ? `Related to ${explore.seed}, by other artists.` : "Follow an album into other artists' work.", explore, seen)));
 }
 
 function AlbumMode() {

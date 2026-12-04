@@ -1,0 +1,27 @@
+# Contributing to Album Mode
+
+You can suggest an improvement without knowing Git. Open a [feature request](https://github.com/micheledeantoni/album-mode/issues/new?template=feature_request.yml), describe what you want to do, and include a sketch or screenshot if useful. For a problem, use the [bug report](https://github.com/micheledeantoni/album-mode/issues/new?template=bug_report.yml).
+
+## Developer setup
+
+You need Git, Node.js 22+ and a working Spicetify installation. Fork the repository on GitHub, then:
+
+```sh
+git clone https://github.com/YOUR-USERNAME/album-mode.git
+cd album-mode
+git switch -c your-change
+npm run check
+npm test
+node scripts/install.cjs
+spicetify apply
+```
+
+The app has no build step or npm dependencies. Edit `index.js` for UI/catalogue/session logic, and `style.css` for presentation. Re-run the installer and `spicetify apply` to load your changes. Applying restarts Spotify. The development environment previously observed stale installed files after `refresh -a`, so use a full apply when checking a change.
+
+## Pull requests
+
+Push your branch to your fork and open a pull request against `master`. Describe the concrete user-visible change, how you tested it, and any limitations. For UI changes include before/after screenshots. Keep changes focused and preserve explicit album selection, complete-track-list validation, queue preservation and native setting restoration.
+
+CI checks syntax and mocked behavior on macOS, Linux and Windows. Add tests for meaningful catalogue, installer or playback changes. An artificial-player pass is not proof of actual silence or device compatibility; record real Spotify/Spicetify versions for manual playback tests. See [testing](docs/TESTING.md).
+
+Do not commit credentials, account cookies, diagnostic exports containing private information, Spotify binaries, or downloaded third-party installers.

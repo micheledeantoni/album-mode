@@ -1,0 +1,18 @@
+name: Report a problem
+description: Describe a problem with Album Mode.
+title: "Bug: "
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Your setup
+      placeholder: OS, Spotify version, Spicetify version, installation type
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Include the visible error. Do not share passwords, cookies or tokens.
+    validations:
+      required: true

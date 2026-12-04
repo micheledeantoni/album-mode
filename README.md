@@ -16,6 +16,14 @@ No backend, app build step, external packages, or API keys. Node.js is needed on
 
 **Status: experimental.** Search and album listening have been manually exercised on macOS. Automated installation and mocked player tests run on macOS, Linux and Windows. These tests do not establish real Spotify playback compatibility on every system. In particular, stopping exactly at the end of an album is still an unresolved runtime issue; do not rely on a guaranteed silent boundary. See [testing and limitations](docs/TESTING.md).
 
+## Download and contribute
+
+The **Crates** interface uses three side-by-side record bins, one lead sleeve per category, charcoal backgrounds and lime accents. On small windows the bins stack vertically; selecting an album opens the focused listening screen.
+
+**A double-click installer has not shipped yet.** The current installation route below requires Node.js and Spicetify. The source ZIP is for manual installation. The planned Mac/Linux download-first installer is described in the [distribution plan](docs/DISTRIBUTION.md).
+
+Want to help? [Suggest an improvement](https://github.com/micheledeantoni/album-mode/issues/new?template=feature_request.yml) without using Git, or follow the [contribution guide](CONTRIBUTING.md) to submit code and pull requests.
+
 ## Requirements
 
 1. Spotify **desktop**, installed and opened at least once. This does not run in Spotify Web, on mobile, or on its own.
