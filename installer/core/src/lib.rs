@@ -95,7 +95,7 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
     progress("Checking Spotify and Spicetify…");
     let state = inspect(cli)?;
     let root = Path::new(&state.config).parent().ok_or("Invalid config directory")?;
-    let target = root.join("CustomApps/album-mode");
+    let target = root.join("CustomApps/album-mode/00-runtime");
     let extensions = root.join("Extensions");
     for name in ASSETS.iter().copied().chain(std::iter::once(LAUNCHER)) {
         if !app.join(name).is_file() { return Err(format!("The installer is missing {name}. Download it again.")); }
@@ -113,6 +113,10 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
     progress("Registering Album Mode; keeping other customizations…");
     cli.run(&["config", "custom_apps", "album-mode"])?;
     cli.run(&["config", "extensions", LAUNCHER])?;
+    let resolved = cli.run(&["path", "-a", "album-mode"])?;
+    if fs::canonicalize(resolved.trim()).map_err(|e| e.to_string())? != fs::canonicalize(&target).map_err(|e| e.to_string())? {
+        return Err("Spicetify selected a different app folder. Installation has not been applied; check nested index.js files in the Album Mode folder.".into());
+    }
     // Wrapper APIs must be enabled. Re-preprocessing is handled explicitly below, never via restore.
     let ini = fs::read_to_string(&state.config).map_err(|e| e.to_string())?;
     if setting(&ini, "Preprocesses", "expose_apis") != "1" {
@@ -160,6 +164,9 @@ mod tests {
             self.calls.push(args.iter().map(|s| s.to_string()).collect());
             if self.fail.as_ref().map(|s| args.contains(&s.as_str())).unwrap_or(false) { return Err("permission denied".into()); }
             if args == ["-c"] { return Ok(self.config.to_string_lossy().into()); }
+            if args == ["path", "-a", "album-mode"] {
+                return Ok(self.config.parent().unwrap().join("CustomApps/album-mode/00-runtime").to_string_lossy().into());
+            }
             if args == ["--version"] { return Ok("2.46.7".into()); }
             if args == ["config"] {
                 if !self.config.is_file() { fs::write(&self.config, &self.initial_config).unwrap(); }

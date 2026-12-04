@@ -1,3 +1,7 @@
+## Fixed in preview 2
+
+Fixed the app-directory resolution failure when the developer checkout contains nested `index.js` files (for example Tauri's Node CLI). Spicetify could load that Node binding instead of Album Mode, leaving the global button visible but the route broken. Installation now isolates runtime files under `00-runtime` and verifies the actual native CLI resolution before applying. Added a real-CLI regression on the three build platforms.
+
 A first download-first preview of Album Mode for Spotify desktop.
 
 ## Downloads

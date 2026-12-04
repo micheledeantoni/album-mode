@@ -60,6 +60,10 @@ jobs:
         run: cargo test --locked --manifest-path installer/core/Cargo.toml
       - name: Prepare verified bundled resources
         run: python scripts/prepare-installer.py ${{ matrix.platform }}
+      - name: Test real Spicetify app resolution
+        run: node --test tests/native-resolution.test.cjs
+        env:
+          ALBUM_MODE_TEST_SPICETIFY: ${{ github.workspace }}/installer/src-tauri/resources/spicetify/spicetify
       - run: npm ci
         working-directory: installer
       - name: Create app icons

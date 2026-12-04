@@ -11,3 +11,4 @@ installer/src-tauri/gen/
 installer/src-tauri/icons/
 .release/
 __pycache__/
+00-runtime/

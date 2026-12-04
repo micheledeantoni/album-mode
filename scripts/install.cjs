@@ -20,7 +20,7 @@ function runSpicetify(args) {
 function install({ source = path.resolve(__dirname, '..'), run = runSpicetify, platform = process.platform, dryRun = false, apply = false } = {}) {
     // Resolve the actual config location, including XDG_CONFIG_HOME and custom installs.
     const config = run(['-c']).replace(/\x1b\[[0-9;]*m/g, '').trim();
-    const target = destination(config, platform);
+    const target = path.join(destination(config, platform), '00-runtime');
     const contents = assets.map(name => {
         const file = path.join(source, name);
         if (!fs.statSync(file).isFile()) throw Error(`Missing app asset: ${name}`);
@@ -44,6 +44,8 @@ function install({ source = path.resolve(__dirname, '..'), run = runSpicetify, p
     fs.writeFileSync(extensionFile, launcherBytes);
     run(['config', 'custom_apps', 'album-mode']);
     run(['config', 'extensions', launcher]);
+    const resolved = run(['path', '-a', 'album-mode']).replace(/\x1b\[[0-9;]*m/g, '').trim();
+    if (path.resolve(resolved) !== path.resolve(target)) throw Error(`Spicetify selected ${resolved || 'an unknown folder'} instead of ${target}. Album Mode has not been applied.`);
     if (apply) run(['apply']);
     return { target, copied: true, applied: apply };
 }

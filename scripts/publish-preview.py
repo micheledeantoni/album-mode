@@ -9,7 +9,7 @@ import tempfile
 
 REPO = os.environ['GITHUB_REPOSITORY']
 RUN = os.environ['BUILD_RUN']
-TAG = 'v0.2.0-preview.1'
+TAG = 'v0.2.0-preview.2'
 if not RUN.isdigit():
     raise SystemExit('Invalid build run ID')
 

@@ -18,13 +18,13 @@ No backend, app build step or API keys are needed to run Album Mode. The desktop
 
 ## Download: no Git or Node required
 
-Download the [desktop installer preview](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.1), open it, then choose **Install / update**. It includes Album Mode and Spicetify. Spotify desktop must already be installed and you must have opened it and signed in.
+Download the [desktop installer preview](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.2), open it, then choose **Install / update**. It includes Album Mode and Spicetify. Spotify desktop must already be installed and you must have opened it and signed in.
 
 | Your computer | Download |
 | --- | --- |
-| Mac with Apple Silicon | [Mac Apple Silicon DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-darwin-arm64.dmg) |
-| Mac with Intel | [Mac Intel DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-darwin-amd64.dmg) |
-| Linux x64 | [AppImage](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-linux-amd64.AppImage) · [Debian/Ubuntu package](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-linux-amd64.deb) |
+| Mac with Apple Silicon | [Mac Apple Silicon DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-darwin-arm64.dmg) |
+| Mac with Intel | [Mac Intel DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-darwin-amd64.dmg) |
+| Linux x64 | [AppImage](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-linux-amd64.AppImage) · [Debian/Ubuntu package](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-linux-amd64.deb) |
 
 **Mac preview: not notarized.** macOS may block it; review the app in Privacy & Security. App Management permission is separately required to modify Spotify. Production signing needs Apple Developer credentials. Linux preview supports native Spotify packages on the documented system baseline; Flatpak, Snap, Nix and Linux ARM need separate adapters. See [installer behavior, permissions and platform limits](docs/DISTRIBUTION.md).
 
@@ -110,7 +110,7 @@ Choose an artist, select an album, and playback starts from its first track. **B
 
 ## Where the installer writes
 
-The installer asks `spicetify -c` for the actual configuration file location. It installs `index.js`, `style.css` and `manifest.json` into the adjacent `CustomApps/album-mode` directory, plus `album-mode-launcher.js` into `Extensions`, then registers the app and launcher with Spicetify. It preserves unrelated files and other custom apps. Typical paths are:
+The installer asks `spicetify -c` for the actual configuration file location. It installs `index.js`, `style.css` and `manifest.json` into the isolated `CustomApps/album-mode/00-runtime` directory, plus `album-mode-launcher.js` into `Extensions`, then registers the app and launcher with Spicetify. It preserves unrelated files and other custom apps. Typical paths are:
 
 | System | App folder |
 | --- | --- |
@@ -183,3 +183,7 @@ No `npm install` is required. GitHub Actions runs syntax and isolated tests on n
 - [Playback boundary investigation and development history](docs/DEVELOPMENT-HISTORY.md)
 
 Album Mode is an independent project and is not affiliated with Spotify or Spicetify.
+
+### App-resolution fix (preview 2)
+
+Spicetify 2.46.7 searches nested app directories before using the root `index.js`. A development checkout containing installer tools can therefore select Tauri's Node binding rather than Album Mode. Installation now uses a reserved `00-runtime` directory and checks `spicetify path -a album-mode` before applying. Do not copy developer dependencies into `00-runtime`. A real-CLI regression test reproduces and checks this case without touching an installed Spotify.

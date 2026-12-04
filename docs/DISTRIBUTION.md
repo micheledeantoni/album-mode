@@ -4,7 +4,7 @@ The installer is a Tauri app with local HTML/CSS/JavaScript and a Rust installat
 
 ## Preview downloads
 
-Version `v0.2.0-preview.1` provides macOS DMGs for Apple Silicon and Intel, and Linux x64 AppImage/DEB packages. Downloads and SHA-256 files are attached to the [preview release](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.1).
+Version `v0.2.0-preview.2` provides macOS DMGs for Apple Silicon and Intel, and Linux x64 AppImage/DEB packages. Downloads and SHA-256 files are attached to the [preview release](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.2).
 
 The Mac preview is **not Developer ID signed or notarized**. It is not yet a frictionless public installer: macOS may block it, requiring review in Privacy & Security. Do not disable Gatekeeper. For a production release, configure Developer ID signing and Apple notarization credentials. This cannot be replaced by an installer checkbox.
 
@@ -15,7 +15,7 @@ Linux preview targets native Spotify installations on Ubuntu 22.04+/Debian 12-cl
 - Detects a configured Spotify desktop installation, existing Spicetify and its actual configuration root.
 - If no Spicetify is found, provisions the bundled version in the installer's user-data directory, including its helper resources. Build-time downloads are pinned to 2.46.7 and checked against the archive SHA-256 from the official release.
 - Checks for Spotify preferences; first-time users must open Spotify and sign in first.
-- Copies Album Mode and its global navigation-button extension, preserving other app files and registrations.
+- Copies Album Mode into `CustomApps/album-mode/00-runtime`, checks that Spicetify selects that exact directory, and copies its global navigation-button extension, preserving other app files and registrations.
 - **Install / update** and **Repair** use the same guarded state machine. A stock Spotify receives `backup apply`; an already modified Spotify receives `apply` without clearing backups or issuing a global restore.
 - Verifies that Spotify's applied app script, styles and launcher contain the newly bundled source before reporting success.
 - **Remove** unregisters only Album Mode and its extension, then reapplies. Source files, Spicetify and backups remain so removal does not destroy other customizations.
