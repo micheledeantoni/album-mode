@@ -12,17 +12,31 @@ Find an artist, choose a record, and settle into its track list. The listening s
 - Ordered tracks, current-song highlighting, play/pause, volume and album progress.
 - Up to three same-artist albums and three similar albums, selected explicitly.
 
-No backend, app build step, external packages, or API keys. Node.js is needed only for the installer and tests; Spotify runs the app itself.
+No backend, app build step or API keys are needed to run Album Mode. The desktop installer bundles its runtime; the manual source installer and tests use Node.js. Spotify runs the custom app itself.
 
 **Status: experimental.** Search and album listening have been manually exercised on macOS. Automated installation and mocked player tests run on macOS, Linux and Windows. These tests do not establish real Spotify playback compatibility on every system. In particular, stopping exactly at the end of an album is still an unresolved runtime issue; do not rely on a guaranteed silent boundary. See [testing and limitations](docs/TESTING.md).
 
-## Download and contribute
+## Download: no Git or Node required
+
+Download the [desktop installer preview](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.1), open it, then choose **Install / update**. It includes Album Mode and Spicetify. Spotify desktop must already be installed and you must have opened it and signed in.
+
+| Your computer | Download |
+| --- | --- |
+| Mac with Apple Silicon | [Mac Apple Silicon DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-darwin-arm64.dmg) |
+| Mac with Intel | [Mac Intel DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-darwin-amd64.dmg) |
+| Linux x64 | [AppImage](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-linux-amd64.AppImage) · [Debian/Ubuntu package](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.1/Album-Mode-0.2.0-preview-linux-amd64.deb) |
+
+**Mac preview: not notarized.** macOS may block it; review the app in Privacy & Security. App Management permission is separately required to modify Spotify. Production signing needs Apple Developer credentials. Linux preview supports native Spotify packages on the documented system baseline; Flatpak, Snap, Nix and Linux ARM need separate adapters. See [installer behavior, permissions and platform limits](docs/DISTRIBUTION.md).
+
+The installer also offers **Repair** and **Remove**. It preserves other Spicetify customizations. Package checksums are attached to the release. Windows currently uses the manual route below.
 
 The **Crates** interface uses three side-by-side record bins, one lead sleeve per category, charcoal backgrounds and lime accents. On small windows the bins stack vertically; selecting an album opens the focused listening screen.
 
-**A double-click installer has not shipped yet.** The current installation route below requires Node.js and Spicetify. The source ZIP is for manual installation. The planned Mac/Linux download-first installer is described in the [distribution plan](docs/DISTRIBUTION.md).
+## Contribute
 
-Want to help? [Suggest an improvement](https://github.com/micheledeantoni/album-mode/issues/new?template=feature_request.yml) without using Git, or follow the [contribution guide](CONTRIBUTING.md) to submit code and pull requests.
+[Suggest an improvement](https://github.com/micheledeantoni/album-mode/issues/new?template=feature_request.yml) without using Git, or follow the [contribution guide](CONTRIBUTING.md) to submit code and pull requests.
+
+## Manual installation / developer route
 
 ## Requirements
 
@@ -73,7 +87,7 @@ The installer is JavaScript and needs no PowerShell execution-policy changes. Fo
 
 ## Open Album Mode
 
-After Spotify restarts, select **Album Mode** in its navigation. Spotify may still open its normal home first; installing the app does not replace Spotify's startup route.
+After Spotify restarts, click the **record icon in the top bar** (tooltip: **Open Album Mode**) or select **Album Mode** in navigation. The button is installed as a global extension, so it remains available in normal Spotify mode. Spotify may still open its normal home first; installing the app does not replace Spotify's startup route.
 
 If needed, after Spotify has fully loaded:
 
@@ -96,7 +110,7 @@ Choose an artist, select an album, and playback starts from its first track. **B
 
 ## Where the installer writes
 
-The installer asks `spicetify -c` for the actual configuration file location. It installs `index.js`, `style.css` and `manifest.json` into the adjacent `CustomApps/album-mode` directory, then registers `album-mode` with Spicetify. It preserves unrelated files and other custom apps. Typical paths are:
+The installer asks `spicetify -c` for the actual configuration file location. It installs `index.js`, `style.css` and `manifest.json` into the adjacent `CustomApps/album-mode` directory, plus `album-mode-launcher.js` into `Extensions`, then registers the app and launcher with Spicetify. It preserves unrelated files and other custom apps. Typical paths are:
 
 | System | App folder |
 | --- | --- |
@@ -135,6 +149,7 @@ After a Spotify update, Spicetify may require `spicetify backup apply` instead. 
 
 ```sh
 spicetify config custom_apps album-mode-
+spicetify config extensions album-mode-launcher.js-
 spicetify apply
 ```
 

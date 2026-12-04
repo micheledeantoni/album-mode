@@ -25,3 +25,7 @@ Push your branch to your fork and open a pull request against `master`. Describe
 CI checks syntax and mocked behavior on macOS, Linux and Windows. Add tests for meaningful catalogue, installer or playback changes. An artificial-player pass is not proof of actual silence or device compatibility; record real Spotify/Spicetify versions for manual playback tests. See [testing](docs/TESTING.md).
 
 Do not commit credentials, account cookies, diagnostic exports containing private information, Spotify binaries, or downloaded third-party installers.
+
+## Desktop installer development
+
+The listening app still has no build step. The optional download-first installer lives in `installer/`: a Tauri shell, local UI and a separately testable Rust engine. See [build instructions](docs/DISTRIBUTION.md). Run `cargo test --manifest-path installer/core/Cargo.toml` for the engine and `npm test` for the UI and launcher. End users do not need these tools.

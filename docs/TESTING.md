@@ -35,3 +35,9 @@ The owner has confirmed working artist search, album selection and the listening
 8. Check updating, reapplying after a Spotify update, and removal. Repeat Connect/remote-device tests separately; local playback does not establish remote support.
 
 Report failures with versions, installation type, the visible error and reproducible steps. Never include tokens, cookies or account secrets in a public issue.
+
+## Installer preview validation
+
+The desktop-installer workflow additionally compiles native Mac Apple Silicon, Mac Intel and Linux x64 packages. The Rust core uses temporary source/config/Spotify directories and an injected CLI runner, never the tester's real Spotify. The guided UI tests exercise inspection, disabled controls during work, progress, failure recovery and explicit removal confirmation. The global extension tests check idempotent registration and routing without playback commands.
+
+Before calling the installer generally supported, manually test downloaded packages on clean supported computers without Git/Node/Spicetify. Include Mac downloaded-app checks and App Management, Linux native-folder access with polkit/ACLs, denied permissions, missing preferences, offline preprocessing, existing customizations, stale backups and repair after an update. First preview binaries are not a production signing/notarization or Spotify compatibility certification.

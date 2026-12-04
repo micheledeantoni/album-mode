@@ -1,35 +1,51 @@
-# Download-first distribution
+# Desktop installer
 
-This is the proposed next delivery milestone, not an installer that has already shipped. The current installer still needs Node.js and Spicetify. GitHub's source ZIP is not a double-click installer.
+The installer is a Tauri app with local HTML/CSS/JavaScript and a Rust installation engine. End users do not need Git, Node.js or Rust. Those tools are needed only to build or contribute.
 
-## User route
+## Preview downloads
 
-1. Download **Album Mode for Mac** or **Album Mode for Linux** from GitHub Releases.
-2. Open the installer, which detects Spotify and explains what it will change.
-3. Choose Install. The installer provisions a pinned compatible Spicetify CLI if missing, copies bundled Album Mode files, registers the app, creates/updates the backup as required, and applies.
-4. If the OS requires permission, show the exact setting and offer Retry. Never report success after a failed apply.
-5. Open Spotify and navigate to Album Mode. Offer Repair after Spotify updates and Remove to unregister Album Mode while preserving other customizations.
+Version `v0.2.0-preview.1` provides macOS DMGs for Apple Silicon and Intel, and Linux x64 AppImage/DEB packages. Downloads and SHA-256 files are attached to the [preview release](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.1).
 
-No Git, GitHub account, Node.js, terminal command or developer tooling should be required by the end user. A GitHub account is needed only to file an issue or propose a change.
+The Mac preview is **not Developer ID signed or notarized**. It is not yet a frictionless public installer: macOS may block it, requiring review in Privacy & Security. Do not disable Gatekeeper. For a production release, configure Developer ID signing and Apple notarization credentials. This cannot be replaced by an installer checkbox.
 
-## Recommended implementation
+Linux preview targets native Spotify installations on Ubuntu 22.04+/Debian 12-class systems, with WebKitGTK 4.1 and a desktop session. AppImage may need FUSE; the DEB package declares runtime dependencies. Flatpak, Snap, Nix and Linux ARM are not supported by this installer preview. Spicetify 2.46.7 has no upstream Linux ARM release bundled here.
 
-A small Tauri desktop installer, sharing the installation state machine across systems, with bundled application assets and pinned/checksummed Spicetify binaries for supported architectures. This keeps Node and Git as build-time tools. Start with a macOS DMG containing the installer app and a Linux AppImage; build packages in CI, attach versioned assets and checksums to a release. Add a download link to the README as soon as these assets actually exist.
+## What the app does
 
-The initial Linux support should target explicitly verified native Spotify packages; Flatpak, Snap and Nix require separate detection and installation adapters. Unsupported packages should receive clear instructions rather than permissive filesystem changes. On macOS detect both Intel and Apple Silicon and the installed Spotify bundle. Preserve existing Spicetify configuration and other apps, and avoid reapplying from an uncertain backup.
+- Detects a configured Spotify desktop installation, existing Spicetify and its actual configuration root.
+- If no Spicetify is found, provisions the bundled version in the installer's user-data directory, including its helper resources. Build-time downloads are pinned to 2.46.7 and checked against the archive SHA-256 from the official release.
+- Checks for Spotify preferences; first-time users must open Spotify and sign in first.
+- Copies Album Mode and its global navigation-button extension, preserving other app files and registrations.
+- **Install / update** and **Repair** use the same guarded state machine. A stock Spotify receives `backup apply`; an already modified Spotify receives `apply` without clearing backups or issuing a global restore.
+- Verifies that Spotify's applied app script and launcher contain the newly bundled source before reporting success.
+- **Remove** unregisters only Album Mode and its extension, then reapplies. Source files, Spicetify and backups remain so removal does not destroy other customizations.
 
-For normal macOS download/open behavior, distribution needs a Developer ID signing certificate and Apple notarization credentials. The app cannot silently grant itself App Management permissions. Do not disable Gatekeeper or tell users to run the entire installer as root. Linux permission prompts should be restricted to the required operation for a supported Spotify package.
+Repair handles reapplying after supported Spotify updates, not every possible broken Spicetify state. An outdated preprocessing version on an already modified Spotify is reported instead of blindly clearing or replacing the user's backup. Network access is still needed for Spotify's queries and some Spicetify preprocessing; bundling binaries does not make setup fully offline.
 
-## Contributor route
+## Permissions
 
-Keep the source repository and [contribution guide](../CONTRIBUTING.md) separate from the user download route. A feature request needs no Git knowledge. Developers can fork, run the mocked tests, apply locally and submit a PR. A developer mode in the listening UI is not required for contributing.
+On macOS, the guided help opens App Management. Allow **Album Mode Installer**, quit it, reopen it and retry. The app cannot grant itself access to Spotify.app.
 
-## Release acceptance checks
+On Linux, an optional explicit action requests administrator approval through `pkexec` to add a user-specific `rwX` ACL to one of the canonical native directories `/usr/share/spotify`, `/opt/spotify` or `/usr/lib/spotify`. It requires `acl` and polkit. It does not make the folder writable by everyone and does not run the whole installer as root. The ACL remains after removal and can be revoked by a system administrator. Custom package layouts get setup guidance instead of a broad filesystem change.
 
-- Fresh supported Mac/Linux environments with Spotify installed but no Git, Node or Spicetify.
-- Both supported CPU architectures; paths containing spaces; different user config roots.
-- Existing Spicetify with another custom app; denied OS permission; offline download; interrupted apply; retry.
-- Correct progress and error state, no success screen before verification, preservation of other customizations.
-- Repair after Spotify update and removal. Separate actual playback/manual smoke tests from installer checks.
+## Build
 
-Official references: [Spicetify setup](https://spicetify.app/docs/getting-started), [Apple app distribution checks](https://support.apple.com/en-us/102445).
+Prerequisites: Rust stable, Node.js 22+, Python 3, and [Tauri's platform build dependencies](https://v2.tauri.app/start/prerequisites/).
+
+```sh
+npm ci --prefix installer
+python scripts/prepare-installer.py darwin-arm64
+cd installer
+npm run tauri -- icon app-icon.svg --output src-tauri/icons
+npm run tauri -- build --bundles dmg
+```
+
+Use `darwin-amd64` for an Intel Mac build or `linux-amd64` and `--bundles appimage,deb` on a Linux x64 build host. The prepare step bundles the four app/launcher files, verified Spicetify binary/helper resources, its MIT license and a provenance file. No Spotify binaries are distributed.
+
+The `Build desktop installers` workflow runs on native Mac Apple Silicon, Mac Intel and Ubuntu 22.04 runners. It runs JavaScript checks, Rust engine tests, verifies resources and builds uploadable packages plus SHA-256 files. Packages are artifacts first; publication to a release is explicit. Uploaded artifacts are retained for 30 days; published release assets do not have that retention limit.
+
+## Test scope
+
+The Rust engine tests use temporary Spotify trees and a fake CLI runner. They cover first backup/apply, repair without global restore, missing resources, failed apply, stale applied files, unsupported packages and removal preserving other apps. JavaScript tests cover the global button and guided UI states. Native compilation proves package builds, not actual installed Spotify behavior. See [the manual smoke checklist](TESTING.md).
+
+Official references: [Spicetify setup](https://spicetify.app/docs/getting-started), [Tauri distribution](https://v2.tauri.app/distribute/), [Apple app distribution checks](https://support.apple.com/en-us/102445).
