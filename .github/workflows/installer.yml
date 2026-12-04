@@ -62,7 +62,7 @@ jobs:
         run: npm run tauri -- icon app-icon.svg --output src-tauri/icons
         working-directory: installer
       - name: Build installer
-        run: npm run tauri -- build --locked --bundles ${{ matrix.bundle }}
+        run: npm run tauri -- build --bundles ${{ matrix.bundle }} -- --locked
         working-directory: installer
         env:
           NO_STRIP: true
