@@ -53,7 +53,7 @@ jobs:
       - name: Mocked JavaScript checks
         run: npm run check && npm test
       - name: Test installer state machine
-        run: cargo test --manifest-path installer/core/Cargo.toml
+        run: cargo test --locked --manifest-path installer/core/Cargo.toml
       - name: Prepare verified bundled resources
         run: python scripts/prepare-installer.py ${{ matrix.platform }}
       - run: npm ci
@@ -62,7 +62,7 @@ jobs:
         run: npm run tauri -- icon app-icon.svg --output src-tauri/icons
         working-directory: installer
       - name: Build installer
-        run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+        run: npm run tauri -- build --locked --bundles ${{ matrix.bundle }}
         working-directory: installer
         env:
           NO_STRIP: true
