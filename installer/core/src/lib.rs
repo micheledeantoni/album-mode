@@ -33,13 +33,30 @@ pub fn setting(input: &str, section: &str, key: &str) -> String {
     String::new()
 }
 
+pub fn cli_filename(platform: &str) -> &'static str {
+    if platform == "windows" { "spicetify.exe" } else { "spicetify" }
+}
+
+pub fn launch_request(source: &str, request: &str) -> Result<String, String> {
+    if request.is_empty() || !request.chars().all(|c| c.is_ascii_digit() || c == '-') {
+        return Err("Invalid launch request".into());
+    }
+    Ok(format!("globalThis.__albumModeOpenRequest = \"{request}\";\n{source}"))
+}
+
 pub fn check_native(path: &Path) -> Result<(), String> {
     let text = path.to_string_lossy();
+    if text.replace('\\', "/").to_lowercase().contains("/windowsapps/") {
+        return Err("The Microsoft Store edition of Spotify is not supported by this installer preview. Use Download Spotify desktop below to get the compatible client, open it and sign in, then choose Check again. Your Spotify account and library stay with your account.".into());
+    }
     if ["/flatpak/", "/snap/", "/nix/store/"].iter().any(|part| text.contains(part)) {
         return Err("This preview supports native Spotify packages only. Flatpak, Snap and Nix need separate installation support.".into());
     }
     if !path.join("Apps/xpui.spa").is_file() && !path.join("Apps/xpui/index.html").is_file() {
         return Err("Spotify's desktop resources were not found. Install and open Spotify, sign in, then try again.".into());
+    }
+    if cfg!(target_os = "windows") && !path.join("Spotify.exe").is_file() {
+        return Err("The desktop Spotify executable is missing. Use Download Spotify desktop, open it and sign in, then retry.".into());
     }
     Ok(())
 }
@@ -109,7 +126,12 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
     fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     fs::create_dir_all(&extensions).map_err(|e| e.to_string())?;
     for name in ASSETS { copy_file(&app.join(name), &target.join(name))?; }
-    copy_file(&app.join(LAUNCHER), &extensions.join(LAUNCHER))?;
+    let request = format!("{}-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos(), std::process::id());
+    let launcher = fs::read_to_string(app.join(LAUNCHER)).map_err(|e| e.to_string())?;
+    let requested = launch_request(&launcher, &request)?;
+    let extension = extensions.join(LAUNCHER);
+    if fs::symlink_metadata(&extension).map(|m| m.file_type().is_symlink()).unwrap_or(false) { return Err("Launcher destination is a symbolic link.".into()); }
+    fs::write(&extension, requested).map_err(|e| e.to_string())?;
     progress("Registering Album Mode; keeping other customizations…");
     cli.run(&["config", "custom_apps", "album-mode"])?;
     cli.run(&["config", "extensions", LAUNCHER])?;
@@ -124,7 +146,7 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
         cli.run(&["config", "expose_apis", "1"])?;
     }
     progress(if state.stock { "Preparing the Spotify backup and applying…" } else { "Applying Album Mode…" });
-    if state.stock { cli.run(&["backup", "apply"])?; } else { cli.run(&["apply"])?; }
+    if state.stock { cli.run(&["backup", "apply", "-n"])?; } else { cli.run(&["apply", "-n"])?; }
     // CLI can report success while skipping a missing app/extension. Check the installed files ourselves.
     progress("Verifying the files Spotify will load…");
     let applied = Path::new(&state.spotify).join("Apps/xpui");
@@ -137,7 +159,9 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
             return Err("Spotify still contains an older copy of Album Mode. Choose Repair and retry; installation has not been verified.".into());
         }
     }
-    Ok("Album Mode is installed. In Spotify, use the record icon in the top bar or Album Mode in navigation.".into())
+    progress("Opening Album Mode in Spotify…");
+    cli.run(&["restart"])?;
+    Ok("Album Mode is installed. Spotify is starting; the album view will open when it is ready.".into())
 }
 
 pub fn remove(cli: &mut impl Runner, progress: &mut impl FnMut(&str)) -> Result<String, String> {
@@ -189,6 +213,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let spotify = tmp.path().join("Spotify with spaces"); let app = tmp.path().join("resources");
         fs::create_dir_all(spotify.join("Apps/xpui/extensions")).unwrap(); fs::create_dir_all(&app).unwrap();
+        fs::write(spotify.join("Spotify.exe"), "fake executable; never run").unwrap();
         fs::write(spotify.join(if stock { "Apps/xpui.spa" } else { "Apps/xpui/index.html" }), "spotify").unwrap();
         let prefs = tmp.path().join("prefs"); fs::write(&prefs, "private settings").unwrap();
         let config = tmp.path().join("config-xpui.ini");
@@ -214,7 +239,7 @@ mod tests {
     #[test] fn fresh_install_creates_backup_and_preserves_other_apps() {
         let (_tmp, mut cli, app, spotify) = fixture(true); emulate_applied(&app, &spotify);
         assert!(install(&mut cli, &app, &mut |_| {}).is_ok());
-        assert!(cli.calls.contains(&vec!["backup".into(), "apply".into()]));
+        assert!(cli.calls.contains(&vec!["backup".into(), "apply".into(), "-n".into()]));
         assert!(fs::read_to_string(&cli.config).unwrap().contains("other-app|album-mode"));
         assert!(fs::read_to_string(&cli.config).unwrap().contains("other.js|album-mode-launcher.js"));
     }
@@ -249,6 +274,24 @@ mod tests {
         let (_tmp, mut cli, app, spotify) = fixture(false); emulate_applied(&app, &spotify);
         fs::write(spotify.join("Apps/xpui/spicetify-routes-album-mode.css"), "outdated").unwrap();
         assert!(install(&mut cli, &app, &mut |_| {}).unwrap_err().contains("older copy"));
+    }
+    #[test] fn launch_prefix_is_data_only_and_includes_the_original_source() {
+        assert_eq!(launch_request("// extension", "123-4").unwrap(), format!("{}\n// extension", r#"globalThis.__albumModeOpenRequest = "123-4";"#));
+        assert!(launch_request("source", "bad\"request").is_err());
+        assert_eq!(cli_filename("windows"), "spicetify.exe");
+        assert_eq!(cli_filename("macos"), "spicetify");
+    }
+    #[test] fn store_spotify_gets_gui_guidance_instead_of_attempting_a_patch() {
+        assert!(check_native(Path::new(r"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic")).unwrap_err().contains("Microsoft Store"));
+    }
+    #[test] fn apply_is_verified_before_restart_is_requested() {
+        let (_tmp, mut cli, app, spotify) = fixture(false); emulate_applied(&app, &spotify);
+        install(&mut cli, &app, &mut |_| {}).unwrap();
+        assert_eq!(cli.calls.last().unwrap(), &vec![String::from("restart")]);
+        assert!(cli.calls.contains(&vec!["apply".into(), "-n".into()]));
+        let (_tmp, mut cli, app, _) = fixture(false);
+        assert!(install(&mut cli, &app, &mut |_| {}).is_err());
+        assert!(!cli.calls.iter().any(|args| args[0] == "restart"));
     }
     #[test] fn unsupported_packages_are_explicit() { assert!(check_native(Path::new("/var/lib/flatpak/app/spotify")).unwrap_err().contains("native")); }
 }

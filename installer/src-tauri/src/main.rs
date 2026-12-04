@@ -11,7 +11,13 @@ impl Runner for Cli {
     }
 }
 fn run_process(binary: &Path, args: &[&str]) -> Result<String, String> {
-    let mut child = Command::new(binary).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+    let mut command = Command::new(binary);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW: no terminal window for the bundled CLI.
+    }
+    let mut child = command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Cannot start {}: {e}", binary.display()))?;
     let mut stdout = child.stdout.take().ok_or("Missing process output")?;
     let mut stderr = child.stderr.take().ok_or("Missing process error output")?;
@@ -38,7 +44,10 @@ fn find_cli() -> Option<PathBuf> {
         dirs.push(PathBuf::from(&home).join(".spicetify"));
         dirs.push(PathBuf::from(home).join(".local/bin"));
     }
-    dirs.into_iter().map(|dir| dir.join("spicetify")).find(|p| p.is_file())
+    for key in ["LOCALAPPDATA", "APPDATA"] {
+        if let Some(base) = std::env::var_os(key) { dirs.push(PathBuf::from(base).join("spicetify")); }
+    }
+    dirs.into_iter().map(|dir| dir.join(core::cli_filename(std::env::consts::OS))).find(|p| p.is_file())
 }
 fn cli(app: &tauri::AppHandle) -> Result<Cli, String> {
     let state = app.state::<State>();
@@ -48,7 +57,7 @@ fn cli(app: &tauri::AppHandle) -> Result<Cli, String> {
         let source = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources/spicetify");
         let target = app.path().app_data_dir().map_err(|e| e.to_string())?.join("spicetify-2.46.7");
         core::copy_tree(&source, &target)?;
-        target.join("spicetify")
+        target.join(core::cli_filename(std::env::consts::OS))
     };
     *known = Some(binary.clone());
     Ok(Cli { binary })
@@ -83,23 +92,20 @@ async fn perform(app: tauri::AppHandle, action: String) -> Result<String, String
     })).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
-fn open_spotify() -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    let mut command = { let mut c = Command::new("/usr/bin/open"); c.args(["-a", "Spotify"]); c };
-    #[cfg(not(target_os = "macos"))]
-    let mut command = { let mut c = Command::new("xdg-open"); c.arg("spotify:app:album-mode"); c };
-    command.spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-#[tauri::command]
 fn open_help(topic: String) -> Result<(), String> {
     let url = match topic.as_str() {
         "permissions" if cfg!(target_os = "macos") => "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles",
         "setup" | "permissions" => "https://spicetify.app/docs/getting-started",
+        "spotify-download" => "https://www.spotify.com/download/windows/",
         "issues" => "https://github.com/micheledeantoni/album-mode/issues",
         _ => return Err("Unknown help page".into()),
     };
+    #[cfg(target_os = "windows")]
+    return Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url]).spawn().map(|_| ()).map_err(|e| e.to_string());
+    #[cfg(not(target_os = "windows"))]
     let opener = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
-    Command::new(opener).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    #[cfg(not(target_os = "windows"))]
+    return Command::new(opener).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 #[tauri::command]
 async fn grant_linux_access(app: tauri::AppHandle) -> Result<String, String> {
@@ -122,9 +128,34 @@ async fn grant_linux_access(app: tauri::AppHandle) -> Result<String, String> {
     })).await.map_err(|e| e.to_string())?
 }
 fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let diagnostic = if arguments.first().map(String::as_str) == Some("--diagnose") { arguments.get(1).map(PathBuf::from) } else { None };
     tauri::Builder::default()
+        .setup(move |app| {
+            if let Some(report) = diagnostic.as_ref() {
+                // A packaged-binary smoke test: no patch, restart, Node.js or Git required.
+                let resources = app.path().resource_dir()?.join("resources/app");
+                let (binary, result) = match cli(app.handle()) {
+                    Ok(mut runner) => (runner.binary.clone(), core::inspect(&mut runner)),
+                    Err(error) => (PathBuf::new(), Err(error)),
+                };
+                let managed = app.path().app_data_dir()?.join("spicetify-2.46.7");
+                let bundled = binary.starts_with(&managed);
+                let report_data = serde_json::json!({
+                    "ok": result.is_ok(), "inspection": result.as_ref().ok(), "error": result.as_ref().err(),
+                    "cli": binary, "bundled": bundled,
+                    "resources": core::ASSETS.iter().all(|name| resources.join(name).is_file()) && resources.join(core::LAUNCHER).is_file()
+                });
+                std::fs::write(report, serde_json::to_vec_pretty(&report_data)?)?;
+                app.handle().exit(if result.is_ok() { 0 } else { 1 });
+            } else {
+                let window = app.config().app.windows[0].clone();
+                tauri::WebviewWindowBuilder::from_config(app, &window)?.build()?;
+            }
+            Ok(())
+        })
         .manage(State { busy: AtomicBool::new(false), cli: Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![inspect, perform, open_spotify, open_help, grant_linux_access])
+        .invoke_handler(tauri::generate_handler![inspect, perform, open_help, grant_linux_access])
         .run(tauri::generate_context!())
         .expect("Cannot start Album Mode installer");
 }

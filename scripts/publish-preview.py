@@ -9,7 +9,9 @@ import tempfile
 
 REPO = os.environ['GITHUB_REPOSITORY']
 RUN = os.environ['BUILD_RUN']
-TAG = 'v0.2.0-preview.2'
+metadata = json.loads(Path('installer/release.json').read_text())
+TAG = metadata['tag']
+VERSION = metadata['version']
 if not RUN.isdigit():
     raise SystemExit('Invalid build run ID')
 
@@ -22,16 +24,17 @@ run = json.loads(gh('api', f'repos/{REPO}/actions/runs/{RUN}'))
 if run['name'] != 'Build desktop installers' or run['head_branch'] != 'master' or run['head_repository']['full_name'] != REPO or run['conclusion'] != 'success':
     raise SystemExit('Only a successful master build from this repository can be published')
 expected = {
-    'Album-Mode-0.2.0-preview-darwin-arm64.dmg',
-    'Album-Mode-0.2.0-preview-darwin-amd64.dmg',
-    'Album-Mode-0.2.0-preview-linux-amd64.AppImage',
-    'Album-Mode-0.2.0-preview-linux-amd64.deb',
+    f'Album-Mode-{VERSION}-preview-darwin-arm64.dmg',
+    f'Album-Mode-{VERSION}-preview-darwin-amd64.dmg',
+    f'Album-Mode-{VERSION}-preview-linux-amd64.AppImage',
+    f'Album-Mode-{VERSION}-preview-linux-amd64.deb',
+    f'Album-Mode-{VERSION}-preview-windows-x64-setup.exe',
 }
 with tempfile.TemporaryDirectory(prefix='album-mode-release-') as folder:
     gh('run', 'download', RUN, '--repo', REPO, '--dir', folder)
     files, seen = [], set()
     manifests = list(Path(folder).rglob('SHA256SUMS-*.txt'))
-    if len(manifests) != 3:
+    if len(manifests) != 4:
         raise SystemExit('Expected one checksum file per supported platform')
     for manifest in manifests:
         for line in manifest.read_text().splitlines():
@@ -57,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='album-mode-release-') as folder:
             raise SystemExit('This preview tag is already public; use a new version instead of replacing it')
     except subprocess.CalledProcessError:
         gh('release', 'create', TAG, '--repo', REPO, '--draft', '--prerelease', '--target', run['head_sha'],
-           '--title', 'Album Mode 0.2.0 — Desktop installer preview', '--notes-file', str(notes))
+           '--title', f'Album Mode {VERSION} — Windows, Mac and Linux preview', '--notes-file', str(notes))
     gh('release', 'upload', TAG, '--repo', REPO, '--clobber', *files)
     print(gh('release', 'edit', TAG, '--repo', REPO, '--target', run['head_sha'],
              '--notes-file', str(notes), '--draft=false', '--prerelease'))

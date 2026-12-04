@@ -1,7 +1,7 @@
 /* No shell, filesystem or arbitrary-URL API is exposed to this UI. */
 const { invoke } = window.__TAURI__.core;
 const $ = id => document.getElementById(id);
-let ready = false, busy = false, platform = '';
+let ready = false, busy = false, platform = globalThis.navigator?.userAgent?.includes('Windows') ? 'windows' : '';
 function controls() {
     ['install', 'repair', 'remove'].forEach(id => { $(id).disabled = busy || !ready; });
     ['check', 'confirm-remove', 'grant-linux'].forEach(id => { $(id).disabled = busy; });
@@ -13,6 +13,7 @@ function showError(error) {
     $('details').hidden = false;
     $('details').open = true;
     $('help').hidden = false;
+    $('spotify-download').hidden = platform !== 'windows' && !String(error).includes('Microsoft Store');
     $('grant-linux').hidden = platform !== 'linux';
     $('linux-note').hidden = platform !== 'linux';
     if (platform === 'macos') $('permission-copy').textContent = 'In System Settings → Privacy & Security → App Management, allow Album Mode Installer. Quit and reopen this installer, then retry.';
@@ -25,6 +26,7 @@ async function check() {
         platform = info.platform;
         $('setup').textContent = `Spotify found · Spicetify ${info.cli_version} · ${info.installed ? 'Album Mode registered' : 'Ready to install'}`;
         $('status').textContent = 'Ready. Choose Install / update, Repair, or Remove.';
+        $('install').textContent = info.installed ? 'Open Album Mode' : 'Install & open Album Mode';
         ready = true;
     } catch (error) { $('setup').textContent = 'Setup needs attention. Open the guide or retry after opening Spotify and signing in.'; showError(error); }
     finally { busy = false; controls(); }
@@ -45,9 +47,10 @@ $('repair').onclick = () => perform('repair');
 $('remove').onclick = () => { $('removal').hidden = false; };
 $('cancel-remove').onclick = () => { $('removal').hidden = true; };
 $('confirm-remove').onclick = () => perform('remove');
-$('open').onclick = () => invoke('open_spotify').catch(showError);
+$('open').onclick = () => perform('install');
 $('permissions').onclick = () => invoke('open_help', { topic: 'permissions' }).catch(showError);
 $('setup-help').onclick = () => invoke('open_help', { topic: 'setup' }).catch(showError);
+$('spotify-download').onclick = () => invoke('open_help', { topic: 'spotify-download' }).catch(showError);
 $('issues').onclick = () => invoke('open_help', { topic: 'issues' }).catch(showError);
 $('grant-linux').onclick = async () => {
     busy = true; controls();

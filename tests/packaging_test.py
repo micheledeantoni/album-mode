@@ -15,14 +15,14 @@ class PackagingTest(unittest.TestCase):
             root = Path(folder)
             output = root / 'installer/src-tauri/target/release/bundle/appimage'
             output.mkdir(parents=True)
-            (output / 'Album Mode Installer_0.2.0_amd64.AppImage').write_bytes(b'our installer')
+            (output / 'Album Mode Installer_0.3.0_amd64.AppImage').write_bytes(b'our installer')
             (output / 'linuxdeploy-x86_64.AppImage').write_bytes(b'build helper')
             (output / 'linuxdeploy-plugin-gtk.AppImage').write_bytes(b'another helper')
             deb = output.parent / 'deb'
             deb.mkdir()
-            (deb / 'album-mode-installer_0.2.0_amd64.deb').write_bytes(b'deb package')
+            (deb / 'album-mode-installer_0.3.0_amd64.deb').write_bytes(b'deb package')
             module.collect(root, 'linux-amd64', smoke=False)
-            appimage = root / '.release/Album-Mode-0.2.0-preview-linux-amd64.AppImage'
+            appimage = root / '.release/Album-Mode-0.3.0-preview-linux-amd64.AppImage'
             self.assertEqual(appimage.read_bytes(), b'our installer')
             lines = (root / '.release/SHA256SUMS-linux-amd64.txt').read_text().splitlines()
             self.assertEqual(len(lines), 2)
@@ -44,10 +44,22 @@ class PackagingTest(unittest.TestCase):
             for sub in ['first', 'second']:
                 path = bundle / sub
                 path.mkdir(parents=True)
-                (path / 'Album Mode Installer_0.2.0_aarch64.dmg').write_bytes(b'dmg')
+                (path / 'Album Mode Installer_0.3.0_aarch64.dmg').write_bytes(b'dmg')
             with self.assertRaises(RuntimeError):
                 module.collect(root, 'darwin-arm64', smoke=False)
 
 
 if __name__ == '__main__':
     unittest.main()
+
+class WindowsPackagingTest(unittest.TestCase):
+    def test_selects_setup_executable_not_tooling(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            bundle = root / 'installer/src-tauri/target/release/bundle/nsis'
+            bundle.mkdir(parents=True)
+            (bundle / 'Album Mode Installer_0.3.0_x64-setup.exe').write_bytes(b'our windows setup')
+            (bundle / 'WebView2Bootstrapper.exe').write_bytes(b'tool')
+            module.collect(root, 'windows-x64', smoke=False)
+            file = root / '.release/Album-Mode-0.3.0-preview-windows-x64-setup.exe'
+            self.assertEqual(file.read_bytes(), b'our windows setup')

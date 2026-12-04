@@ -10,6 +10,8 @@ import tarfile
 import tempfile
 
 
+VERSION = __import__('json').loads((Path(__file__).resolve().parents[1] / 'installer/release.json').read_text())['version']
+
 def verify_linux(root, image, deb):
     expected = {name: (root / name).read_bytes() for name in ['index.js', 'album-mode-launcher.js']}
     # Extract the AppImage runtime without starting our desktop application.
@@ -34,11 +36,11 @@ def collect(root, platform, smoke=True):
     for file in sorted(bundle.rglob('*')):
         # Tauri keeps helper AppImages near the result; suffix-only matching is unsafe.
         normalized = file.name.lower().replace(' ', '-').replace('_', '-')
-        if file.is_file() and normalized.startswith('album-mode-installer-0.2.0-') and file.suffix in {'.dmg', '.AppImage', '.deb'}:
+        if file.is_file() and normalized.startswith(f'album-mode-installer-{VERSION}-') and file.suffix in {'.dmg', '.AppImage', '.deb', '.exe'}:
             if file.suffix in selected:
                 raise RuntimeError(f'Multiple candidate installers for {file.suffix}')
             selected[file.suffix] = file
-    required = {'.AppImage', '.deb'} if platform.startswith('linux') else {'.dmg'}
+    required = {'.exe'} if platform.startswith('windows') else {'.AppImage', '.deb'} if platform.startswith('linux') else {'.dmg'}
     if set(selected) != required:
         raise RuntimeError(f'Expected {sorted(required)}; found {sorted(selected)}')
     if smoke and platform.startswith('linux'):
@@ -46,7 +48,7 @@ def collect(root, platform, smoke=True):
     out.mkdir(exist_ok=True)
     checksums = []
     for suffix, file in sorted(selected.items()):
-        name = f'Album-Mode-0.2.0-preview-{platform}{suffix}'
+        name = f'Album-Mode-{VERSION}-preview-{platform}' + ('-setup.exe' if suffix == '.exe' else suffix)
         shutil.copy2(file, out / name)
         checksums.append(f'{hashlib.sha256((out / name).read_bytes()).hexdigest()}  {name}')
     (out / f'SHA256SUMS-{platform}.txt').write_text('\n'.join(checksums) + '\n')

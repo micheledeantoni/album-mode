@@ -7,6 +7,7 @@ on:
       - 'installer/**'
       - 'scripts/prepare-installer.py'
       - 'scripts/collect-installers.py'
+      - 'scripts/smoke-windows.py'
       - 'tests/packaging_test.py'
       - 'index.js'
       - 'style.css'
@@ -26,14 +27,22 @@ jobs:
             os: macos-15
             platform: darwin-arm64
             bundle: dmg
+            binary: spicetify
           - name: Mac Intel
             os: macos-15-intel
             platform: darwin-amd64
             bundle: dmg
+            binary: spicetify
           - name: Linux x64
             os: ubuntu-22.04
             platform: linux-amd64
             bundle: appimage,deb
+            binary: spicetify
+          - name: Windows x64
+            os: windows-latest
+            platform: windows-x64
+            bundle: nsis
+            binary: spicetify.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +72,7 @@ jobs:
       - name: Test real Spicetify app resolution
         run: node --test tests/native-resolution.test.cjs
         env:
-          ALBUM_MODE_TEST_SPICETIFY: ${{ github.workspace }}/installer/src-tauri/resources/spicetify/spicetify
+          ALBUM_MODE_TEST_SPICETIFY: ${{ github.workspace }}/installer/src-tauri/resources/spicetify/${{ matrix.binary }}
       - run: npm ci
         working-directory: installer
       - name: Create app icons
@@ -77,6 +86,9 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
       - name: Collect packages and checksums
         run: python scripts/collect-installers.py ${{ matrix.platform }}
+      - name: Test installed Windows package without Git or Node
+        if: runner.os == 'Windows'
+        run: python scripts/smoke-windows.py
       - uses: actions/upload-artifact@v4
         with:
           name: album-mode-${{ matrix.platform }}

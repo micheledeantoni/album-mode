@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Album Mode Installer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "io.github.micheledeantoni.albummode",
   "build": {
     "frontendDist": "../ui"
@@ -14,7 +14,8 @@
         "width": 760,
         "height": 730,
         "minWidth": 620,
-        "minHeight": 620
+        "minHeight": 620,
+        "create": false
       }
     ],
     "security": {
@@ -29,7 +30,8 @@
     ],
     "icon": [
       "icons/icon.png",
-      "icons/icon.icns"
+      "icons/icon.icns",
+      "icons/icon.ico"
     ],
     "resources": [
       "resources/"
@@ -41,6 +43,19 @@
     "linux": {
       "appimage": {
         "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "Italian"
+        ]
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
       }
     }
   }

@@ -13,7 +13,7 @@
     <button id="check" class="quiet">Check again</button>
   </section>
   <section class="actions" aria-label="Installation actions">
-    <button id="install" disabled>Install / update</button><button id="repair" class="secondary" disabled>Repair</button><button id="remove" class="quiet" disabled>Remove</button>
+    <button id="install" disabled>Install & open Album Mode</button><button id="repair" class="secondary" disabled>Repair</button><button id="remove" class="quiet" disabled>Remove</button>
   </section>
   <p class="note">Install and repair may restart Spotify. Existing themes and other custom apps are kept. First setup needs internet access to prepare Spicetify.</p>
   <section id="removal" class="panel" hidden><p>Disable Album Mode and its Spotify button? Your other apps, original Spotify backup and source files will be kept.</p><button id="confirm-remove">Remove Album Mode</button><button id="cancel-remove" class="quiet">Cancel</button></section>
@@ -22,8 +22,8 @@
     <progress id="progress" hidden aria-label="Operation in progress"></progress>
     <details id="details" hidden><summary>Technical details</summary><pre id="error"></pre></details>
   </section>
-  <section id="help" class="panel" hidden><h2>Need access to Spotify?</h2><p id="permission-copy">Allow this installer to change Spotify, then retry. The installer cannot grant itself access.</p><button id="permissions" class="secondary">Open permission settings / guide</button><button id="grant-linux" class="secondary" hidden>Grant access with administrator approval</button><p id="linux-note" hidden>This gives your user write access to the detected native Spotify folder. It does not grant access to other users. The access rule remains after removing Album Mode.</p></section>
-  <button id="open" class="secondary" hidden>Open Spotify</button>
+  <section id="help" class="panel" hidden><h2>Need access to Spotify?</h2><p id="permission-copy">Allow this installer to change Spotify, then retry. The installer cannot grant itself access.</p><button id="spotify-download" class="secondary" hidden>Download Spotify desktop</button><button id="permissions" class="secondary">Open permission settings / guide</button><button id="grant-linux" class="secondary" hidden>Grant access with administrator approval</button><p id="linux-note" hidden>This gives your user write access to the detected native Spotify folder. It does not grant access to other users. The access rule remains after removing Album Mode.</p></section>
+  <button id="open" class="secondary" hidden>Open Album Mode</button>
   <footer><button id="setup-help" class="quiet">Setup guide</button><button id="issues" class="quiet">Report a problem / suggest an idea</button></footer>
 </main><script src="app.js"></script>
 </body></html>

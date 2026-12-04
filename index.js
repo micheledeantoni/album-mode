@@ -826,6 +826,10 @@ function AlbumMode() {
     }, [immersive, exitImmersion]);
     React.useLayoutEffect(() => { if (portal) exitButton.current?.focus(); }, [portal]);
     React.useEffect(() => {
+        globalThis.__albumModeViewReady = true;
+        return () => { globalThis.__albumModeViewReady = false; };
+    }, []);
+    React.useEffect(() => {
         mounted.current = true;
         const unsubscribe = AlbumModeRuntime.subscribe(({ current, error }) => { sessionRef.current = current; setSession(current); if (error) setPlaybackError(error); });
         return () => { mounted.current = false; unsubscribe(); };
