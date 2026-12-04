@@ -7,6 +7,16 @@ struct State { busy: AtomicBool, cli: Mutex<Option<PathBuf>> }
 struct Cli { binary: PathBuf }
 impl Runner for Cli {
     fn run(&mut self, args: &[&str]) -> Result<String, String> {
+        // Hosted Windows smoke tests run elevated. The diagnostic-only path may
+        // read/init a fixture, but can never bypass the check for apply or restart.
+        if cfg!(target_os = "windows") && std::env::args().nth(1).as_deref() == Some("--diagnose") {
+            if args != ["-c"] && args != ["--version"] && args != ["config"] {
+                return Err("Diagnostic mode cannot patch or launch Spotify.".into());
+            }
+            let mut diagnostic_args = vec!["--bypass-admin"];
+            diagnostic_args.extend_from_slice(args);
+            return run_process(&self.binary, &diagnostic_args);
+        }
         run_process(&self.binary, args)
     }
 }

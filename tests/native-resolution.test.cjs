@@ -25,7 +25,11 @@ test('real Spicetify selects isolated runtime even when a dependency has its own
     fs.writeFileSync(path.join(dependency, 'index.js'), 'require("fs"); // not a Spotify app');
     const run = args => {
         assert.ok(!args.includes('apply'), 'This integration test must never modify Spotify');
-        return execFileSync(binary, args, { encoding: 'utf8', env: { ...process.env, SPICETIFY_CONFIG: configRoot } });
+        // Hosted Windows runners are administrator accounts. This exception is only
+        // for the temporary fixture; the test explicitly forbids every apply.
+        const flags = process.platform === 'win32' ? ['--bypass-admin', ...args] : args;
+        try { return execFileSync(binary, flags, { encoding: 'utf8', env: { ...process.env, SPICETIFY_CONFIG: configRoot } }); }
+        catch (error) { throw Error(`Native CLI failed: ${error.stdout?.toString()} ${error.stderr?.toString()}`); }
     };
     run(['config']); // Let the real CLI fill defaults before inspecting its machine-readable path.
     assert.equal(run(['path', '-a', 'album-mode']).trim(), dependency, 'reproduce the native recursive-directory trap');
