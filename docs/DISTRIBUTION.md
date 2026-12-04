@@ -17,7 +17,7 @@ Linux preview targets native Spotify installations on Ubuntu 22.04+/Debian 12-cl
 - Checks for Spotify preferences; first-time users must open Spotify and sign in first.
 - Copies Album Mode and its global navigation-button extension, preserving other app files and registrations.
 - **Install / update** and **Repair** use the same guarded state machine. A stock Spotify receives `backup apply`; an already modified Spotify receives `apply` without clearing backups or issuing a global restore.
-- Verifies that Spotify's applied app script and launcher contain the newly bundled source before reporting success.
+- Verifies that Spotify's applied app script, styles and launcher contain the newly bundled source before reporting success.
 - **Remove** unregisters only Album Mode and its extension, then reapplies. Source files, Spicetify and backups remain so removal does not destroy other customizations.
 
 Repair handles reapplying after supported Spotify updates, not every possible broken Spicetify state. An outdated preprocessing version on an already modified Spotify is reported instead of blindly clearing or replacing the user's backup. Network access is still needed for Spotify's queries and some Spicetify preprocessing; bundling binaries does not make setup fully offline.

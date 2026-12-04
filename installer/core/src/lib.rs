@@ -125,6 +125,7 @@ pub fn install(cli: &mut impl Runner, app: &Path, progress: &mut impl FnMut(&str
     progress("Verifying the files Spotify will load…");
     let applied = Path::new(&state.spotify).join("Apps/xpui");
     for (installed, source) in [(applied.join("spicetify-routes-album-mode.js"), app.join("index.js")),
+        (applied.join("spicetify-routes-album-mode.css"), app.join("style.css")),
         (applied.join("extensions").join(LAUNCHER), app.join(LAUNCHER))] {
         let bytes = fs::read(&source).map_err(|e| e.to_string())?;
         let loaded = fs::read(&installed).map_err(|e| format!("Spotify is missing {}: {e}", installed.display()))?;
@@ -191,6 +192,7 @@ mod tests {
     }
     fn emulate_applied(app: &Path, spotify: &Path) {
         fs::copy(app.join("index.js"), spotify.join("Apps/xpui/spicetify-routes-album-mode.js")).unwrap();
+        fs::copy(app.join("style.css"), spotify.join("Apps/xpui/spicetify-routes-album-mode.css")).unwrap();
         fs::copy(app.join(LAUNCHER), spotify.join("Apps/xpui/extensions").join(LAUNCHER)).unwrap();
     }
     #[test] fn first_launch_bootstraps_a_missing_cli_config() {
@@ -235,6 +237,11 @@ mod tests {
         let ini = fs::read_to_string(&cli.config).unwrap();
         assert!(ini.contains("custom_apps = other-app\n")); assert!(ini.contains("extensions = other.js\n"));
         assert!(!cli.calls.iter().flatten().any(|s| s == "restore"));
+    }
+    #[test] fn stale_styles_are_not_reported_as_a_successful_update() {
+        let (_tmp, mut cli, app, spotify) = fixture(false); emulate_applied(&app, &spotify);
+        fs::write(spotify.join("Apps/xpui/spicetify-routes-album-mode.css"), "outdated").unwrap();
+        assert!(install(&mut cli, &app, &mut |_| {}).unwrap_err().contains("older copy"));
     }
     #[test] fn unsupported_packages_are_explicit() { assert!(check_native(Path::new("/var/lib/flatpak/app/spotify")).unwrap_err().contains("native")); }
 }
