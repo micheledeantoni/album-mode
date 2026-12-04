@@ -1,0 +1,12 @@
+{
+  "name": "spicetify-album-mode",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An album-first listening space for Spotify desktop",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check index.js && node --check scripts/install.cjs",
+    "install:app": "node scripts/install.cjs"
+  }
+}
