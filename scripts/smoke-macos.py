@@ -67,12 +67,20 @@ def run_test(package, allow_existing_cli=False):
 
         def diagnose(label, expected):
             report = temporary / f'{label}.json'
-            result = subprocess.run([str(executable), '--diagnose', str(report)], env=env,
+            stderr = temporary / f'{label}-stderr.txt'
+            # Finder/Launch Services supplies the macOS app-bundle context. Running
+            # Contents/MacOS directly is not equivalent to opening the installed app.
+            result = subprocess.run(['/usr/bin/open', '-W', '-n', '-g',
+                                     '--env', f'SPICETIFY_CONFIG={config}', '--env', f'PATH={tools}',
+                                     '--stderr', str(stderr), str(installed),
+                                     '--args', '--diagnose', str(report)], env=env,
                                     capture_output=True, text=True, timeout=90)
             if not report.is_file():
-                raise RuntimeError(f'{label}: app did not create its diagnostic report: {result.stderr}')
+                detail = stderr.read_text() if stderr.exists() else result.stderr
+                raise RuntimeError(f'{label}: app did not create its diagnostic report: {detail}')
             data = json.loads(report.read_text())
-            if bool(data['ok']) != expected or result.returncode != (0 if expected else 1):
+            # open reports launch success; the app's report carries diagnostic success/failure.
+            if bool(data['ok']) != expected or result.returncode != 0:
                 raise RuntimeError(f'{label}: unexpected result: {data}')
             return data
 

@@ -19,7 +19,9 @@ No extra packages or Docker daemon are needed.
 
 ## Real-client evidence
 
-The owner has confirmed working artist search, album selection and the listening interface on macOS using Spotify 1.3.12.2781 and Spicetify 2.46.7. This is a limited manual observation, not an exhaustive compatibility certification. Linux and Windows real-client playback have not been verified. New year labels and chronological navigation need the next manual smoke check.
+The owner has confirmed artist search, album selection and the listening interface on macOS, and has downloaded/installed/used the Windows release successfully. This is limited owner testing, not an exhaustive compatibility certification. Linux real-client playback is not verified.
+
+The published Mac Apple Silicon 0.3.0 DMG has additionally been checksum-checked, mounted read-only, copied to a temporary install location and launched through macOS Launch Services in diagnostic mode. Its bundled CLI ran with Git/Node excluded from PATH; the app handled valid, missing-preferences and missing-Spotify fixtures. On the owner's Mac the app selected the already installed Spicetify, which is explicitly recorded. The automated Mac smoke checks require the bundled CLI on fresh hosted Mac runners. See [the dated validation record](VALIDATION-2026-12-04.md).
 
 **Album-end containment remains unresolved in real playback.** Earlier natural-end tests failed. Mocked passes cannot demonstrate no audible spillover. Settings prevention and reactive pause guards are containment measures, not a guarantee of an atomic stop. Native definitions and the fallback persisted query hashes are version dependent.
 
@@ -38,6 +40,18 @@ Report failures with versions, installation type, the visible error and reproduc
 
 ## Installer preview validation
 
-The desktop-installer workflow additionally compiles native Mac Apple Silicon, Mac Intel and Linux x64 packages. The Rust core uses temporary source/config/Spotify directories and an injected CLI runner, never the tester's real Spotify. The guided UI tests exercise inspection, disabled controls during work, progress, failure recovery and explicit removal confirmation. The global extension tests check idempotent registration and routing without playback commands.
+The desktop-installer workflow additionally compiles native Mac Apple Silicon, Mac Intel, Linux x64 and Windows x64 packages. The Rust core uses temporary source/config/Spotify directories and an injected CLI runner, never the tester's real Spotify. The guided UI tests exercise inspection, disabled controls during work, progress, failure recovery and explicit removal confirmation. The global extension tests check idempotent registration and routing without playback commands.
 
 Before calling the installer generally supported, manually test downloaded packages on clean supported computers without Git/Node/Spicetify. Include Mac downloaded-app checks and App Management, Linux native-folder access with polkit/ACLs, denied permissions, missing preferences, offline preprocessing, existing customizations, stale backups and repair after an update. First preview binaries are not a production signing/notarization or Spotify compatibility certification.
+
+## Repeatable Mac package check
+
+After preparing/building and collecting the DMG:
+
+```sh
+python scripts/smoke-macos.py darwin-arm64
+```
+
+Use `darwin-amd64` on Intel. To test an already published package, pass `--package /absolute/path/to/package.dmg`. On a local Mac which already has Spicetify, `--allow-existing-cli` records that the app reused the installed CLI; it must not be used by clean-environment CI. The script runs the shipped CLI separately in both cases. It uses Launch Services, matching normal `.app` launching, rather than invoking `Contents/MacOS` directly. No real Spotify patch, playback, login or removal is performed.
+
+This check does not exercise browser quarantine/Gatekeeper approval, App Management permission grants, or a full install/remove cycle against the owner's Spotify. These remain explicit manual checks.

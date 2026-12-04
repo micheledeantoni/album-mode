@@ -14,7 +14,7 @@ Find an artist, choose a record, and settle into its track list. The listening s
 
 No backend, app build step or API keys are needed to run Album Mode. The desktop installer bundles its runtime; the manual source installer and tests use Node.js. Spotify runs the custom app itself.
 
-**Status: experimental.** Search and album listening have been manually exercised on macOS. Automated installation and mocked player tests run on macOS, Linux and Windows. These tests do not establish real Spotify playback compatibility on every system. In particular, stopping exactly at the end of an album is still an unresolved runtime issue; do not rely on a guaranteed silent boundary. See [testing and limitations](docs/TESTING.md).
+**Status: experimental.** The owner has used the macOS app and downloaded, installed and used the Windows setup. The published Mac Apple Silicon package has also passed isolated native launch/diagnostic checks. Automated installation and mocked player tests run on macOS, Linux and Windows. These tests do not establish real Spotify playback compatibility on every system. In particular, stopping exactly at the end of an album is still an unresolved runtime issue; do not rely on a guaranteed silent boundary. See [testing and limitations](docs/TESTING.md).
 
 ## Download: no Git or Node required
 
@@ -190,6 +190,7 @@ npm test
 No `npm install` is required. GitHub Actions runs syntax and isolated tests on native macOS, Ubuntu and Windows runners with Node.js 22 and 24. The test suite creates fake catalogues, players, settings and installation roots; it never signs into Spotify or plays audio.
 
 - [Test scope and manual smoke checks](docs/TESTING.md)
+- [Observed validation results, 2026-12-04](docs/VALIDATION-2026-12-04.md)
 - [Playback boundary investigation and development history](docs/DEVELOPMENT-HISTORY.md)
 
 Album Mode is an independent project and is not affiliated with Spotify or Spicetify.
