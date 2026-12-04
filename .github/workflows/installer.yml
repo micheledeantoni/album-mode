@@ -8,6 +8,7 @@ on:
       - 'scripts/prepare-installer.py'
       - 'scripts/collect-installers.py'
       - 'scripts/smoke-windows.py'
+      - 'scripts/smoke-macos.py'
       - 'tests/packaging_test.py'
       - 'index.js'
       - 'style.css'
@@ -86,6 +87,9 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
       - name: Collect packages and checksums
         run: python scripts/collect-installers.py ${{ matrix.platform }}
+      - name: Test copied Mac app with isolated profiles
+        if: runner.os == 'macOS'
+        run: python scripts/smoke-macos.py ${{ matrix.platform }}
       - name: Test installed Windows package without Git or Node
         if: runner.os == 'Windows'
         run: python scripts/smoke-windows.py

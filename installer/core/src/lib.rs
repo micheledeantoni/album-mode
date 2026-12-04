@@ -325,5 +325,38 @@ mod tests {
         assert_eq!(inspect(&mut cli).unwrap().spotify, spotify.to_string_lossy());
         assert!(!cli.calls.iter().flatten().any(|arg| arg == "apply"));
     }
+    #[test] fn missing_preferences_cannot_register_or_apply() {
+        let (_tmp, mut cli, app, _) = fixture(false);
+        let prefs = setting(&fs::read_to_string(&cli.config).unwrap(), "Setting", "prefs_path");
+        fs::remove_file(prefs).unwrap();
+        assert!(install(&mut cli, &app, &mut |_| {}).unwrap_err().contains("preferences"));
+        assert!(!cli.calls.iter().any(|args| args[0] == "config" || args[0] == "apply"));
+    }
+    #[test] fn denied_apply_can_be_retried_without_duplicate_registrations() {
+        let (_tmp, mut cli, app, spotify) = fixture(false);
+        cli.fail = Some("apply".into());
+        assert!(install(&mut cli, &app, &mut |_| {}).is_err());
+        assert!(!cli.calls.iter().any(|args| args[0] == "restart"));
+        cli.fail = None;
+        emulate_applied(&app, &spotify);
+        install(&mut cli, &app, &mut |_| {}).unwrap();
+        install(&mut cli, &app, &mut |_| {}).unwrap();
+        let ini = fs::read_to_string(&cli.config).unwrap();
+        assert_eq!(setting(&ini, "AdditionalOptions", "custom_apps"), "other-app|album-mode");
+        assert_eq!(setting(&ini, "AdditionalOptions", "extensions"), "other.js|album-mode-launcher.js");
+    }
+    #[test] fn repair_preserves_user_files_and_other_app_folders() {
+        let (_tmp, mut cli, app, spotify) = fixture(false);
+        let root = cli.config.parent().unwrap();
+        let runtime = root.join("CustomApps/album-mode/00-runtime");
+        let other = root.join("CustomApps/other-app");
+        fs::create_dir_all(&runtime).unwrap(); fs::create_dir_all(&other).unwrap();
+        fs::write(runtime.join("notes.txt"), "keep notes").unwrap();
+        fs::write(other.join("index.js"), "keep other app").unwrap();
+        emulate_applied(&app, &spotify);
+        install(&mut cli, &app, &mut |_| {}).unwrap();
+        assert_eq!(fs::read_to_string(runtime.join("notes.txt")).unwrap(), "keep notes");
+        assert_eq!(fs::read_to_string(other.join("index.js")).unwrap(), "keep other app");
+    }
     #[test] fn unsupported_packages_are_explicit() { assert!(check_native(Path::new("/var/lib/flatpak/app/spotify")).unwrap_err().contains("native")); }
 }
