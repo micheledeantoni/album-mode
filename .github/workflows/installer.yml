@@ -1,0 +1,72 @@
+name: Build desktop installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'installer/**'
+      - 'scripts/prepare-installer.py'
+      - 'index.js'
+      - 'style.css'
+      - 'manifest.json'
+      - 'album-mode-launcher.js'
+      - '.github/workflows/installer.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac Apple Silicon
+            os: macos-15
+            platform: darwin-arm64
+            bundle: dmg
+          - name: Mac Intel
+            os: macos-15-intel
+            platform: darwin-amd64
+            bundle: dmg
+          - name: Linux x64
+            os: ubuntu-22.04
+            platform: linux-amd64
+            bundle: appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
+      - name: Mocked JavaScript checks
+        run: npm run check && npm test
+      - name: Test installer state machine
+        run: cargo test --manifest-path installer/core/Cargo.toml
+      - name: Prepare verified bundled resources
+        run: python scripts/prepare-installer.py ${{ matrix.platform }}
+      - run: npm ci
+        working-directory: installer
+      - name: Create app icons
+        run: npm run tauri -- icon app-icon.svg --output src-tauri/icons
+        working-directory: installer
+      - name: Build installer
+        run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+        working-directory: installer
+        env:
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+      - name: Collect packages and checksums
+        run: python scripts/collect-installers.py ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: album-mode-${{ matrix.platform }}
+          path: .release/*
+          if-no-files-found: error
+          retention-days: 30

@@ -8,7 +8,7 @@ function sandbox(t) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'album mode install '));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const source = path.join(root, 'source'); fs.mkdirSync(source);
-    for (const name of assets) fs.copyFileSync(path.join(__dirname, '..', name), path.join(source, name));
+    for (const name of [...assets, 'album-mode-launcher.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(source, name));
     const calls = [];
     const config = path.join(root, 'custom config', 'config-xpui.ini');
     return { source, config, calls, run(args) { calls.push(args); return args[0] === '-c' ? `\x1b[0m${config}\n` : ''; } };
@@ -23,7 +23,7 @@ test('isolated install copies runtime assets only and registers then applies', t
     const f = sandbox(t); const result = install({ ...f, apply: true });
     assert.deepEqual(fs.readdirSync(result.target).sort(), [...assets].sort());
     for (const name of assets) assert.deepEqual(fs.readFileSync(path.join(result.target, name)), fs.readFileSync(path.join(f.source, name)));
-    assert.deepEqual(f.calls, [['-c'], ['config', 'custom_apps', 'album-mode'], ['apply']]);
+    assert.deepEqual(f.calls, [['-c'], ['config', 'custom_apps', 'album-mode'], ['config', 'extensions', 'album-mode-launcher.js'], ['apply']]);
 });
 test('reinstall updates assets but preserves other apps and user files', t => {
     const f = sandbox(t); const { target } = install(f);

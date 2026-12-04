@@ -4,3 +4,9 @@ node_modules/
 coverage/
 .env
 .env.*
+
+installer/**/target/
+installer/src-tauri/resources/
+installer/src-tauri/gen/
+installer/src-tauri/icons/
+.release/

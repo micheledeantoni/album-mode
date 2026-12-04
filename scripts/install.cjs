@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const assets = ['index.js', 'style.css', 'manifest.json'];
+const launcher = 'album-mode-launcher.js';
 function destination(config, platform = process.platform) {
     const paths = platform === 'win32' ? path.win32 : path.posix;
     if (!paths.isAbsolute(config)) throw Error('Spicetify returned a non-absolute config path. Run spicetify -c manually.');
@@ -26,6 +27,7 @@ function install({ source = path.resolve(__dirname, '..'), run = runSpicetify, p
         return [name, fs.readFileSync(file)];
     });
     if (JSON.parse(contents.find(([name]) => name === 'manifest.json')[1]).name !== 'Album Mode') throw Error('Invalid Album Mode manifest.');
+    const launcherBytes = fs.readFileSync(path.join(source, launcher));
     if (dryRun) return { target, copied: false, applied: false };
     fs.mkdirSync(target, { recursive: true });
     if (fs.lstatSync(target).isSymbolicLink()) throw Error('The app destination is a symlink. Install into a regular directory.');
@@ -35,7 +37,13 @@ function install({ source = path.resolve(__dirname, '..'), run = runSpicetify, p
         if (fs.existsSync(output) && fs.lstatSync(output).isSymbolicLink()) throw Error(`Refusing to overwrite symlink: ${output}`);
     }
     for (const [name, bytes] of contents) fs.writeFileSync(path.join(target, name), bytes);
+    const extensionRoot = path.join(path.dirname(config), 'Extensions');
+    fs.mkdirSync(extensionRoot, { recursive: true });
+    const extensionFile = path.join(extensionRoot, launcher);
+    if (fs.existsSync(extensionFile) && fs.lstatSync(extensionFile).isSymbolicLink()) throw Error('Launcher destination is a symlink.');
+    fs.writeFileSync(extensionFile, launcherBytes);
     run(['config', 'custom_apps', 'album-mode']);
+    run(['config', 'extensions', launcher]);
     if (apply) run(['apply']);
     return { target, copied: true, applied: apply };
 }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Album Mode</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <header><span class="mark" aria-hidden="true">◉</span><strong>Album Mode</strong><span class="version">INSTALLER · PREVIEW</span></header>
+  <p class="eyebrow">YOUR RECORD ROOM, INSIDE SPOTIFY</p>
+  <h1>More records.<br>Less wandering.</h1>
+  <p class="intro">Install Album Mode in your desktop Spotify. No Git, Node.js or terminal needed.</p>
+  <section class="panel" aria-labelledby="setup-title">
+    <h2 id="setup-title">Your setup</h2>
+    <p id="setup" role="status">Checking Spotify…</p>
+    <button id="check" class="quiet">Check again</button>
+  </section>
+  <section class="actions" aria-label="Installation actions">
+    <button id="install" disabled>Install / update</button><button id="repair" class="secondary" disabled>Repair</button><button id="remove" class="quiet" disabled>Remove</button>
+  </section>
+  <p class="note">Install and repair may restart Spotify. Existing themes and other custom apps are kept. First setup needs internet access to prepare Spicetify.</p>
+  <section id="removal" class="panel" hidden><p>Disable Album Mode and its Spotify button? Your other apps, original Spotify backup and source files will be kept.</p><button id="confirm-remove">Remove Album Mode</button><button id="cancel-remove" class="quiet">Cancel</button></section>
+  <section class="output" aria-label="Installation progress">
+    <p id="status" role="status" aria-live="polite">Getting ready…</p>
+    <progress id="progress" hidden aria-label="Operation in progress"></progress>
+    <details id="details" hidden><summary>Technical details</summary><pre id="error"></pre></details>
+  </section>
+  <section id="help" class="panel" hidden><h2>Need access to Spotify?</h2><p id="permission-copy">Allow this installer to change Spotify, then retry. The installer cannot grant itself access.</p><button id="permissions" class="secondary">Open permission settings / guide</button><button id="grant-linux" class="secondary" hidden>Grant access with administrator approval</button><p id="linux-note" hidden>This gives your user write access to the detected native Spotify folder. It does not grant access to other users. The access rule remains after removing Album Mode.</p></section>
+  <button id="open" class="secondary" hidden>Open Spotify</button>
+  <footer><button id="setup-help" class="quiet">Setup guide</button><button id="issues" class="quiet">Report a problem / suggest an idea</button></footer>
+</main><script src="app.js"></script>
+</body></html>

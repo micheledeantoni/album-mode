@@ -1,0 +1,30 @@
+:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #141819; color: #f3f4ed; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 760px; padding: 28px 36px; margin: auto; }
+header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #48524c; padding-bottom: 20px; }
+header strong { font-size: 24px; letter-spacing: -1px; }
+.mark { font-size: 28px; color: #d7ed52; }
+.version { margin-left: auto; font-size: 10px; letter-spacing: 1px; color: #adb6b0; }
+.eyebrow { color: #d7ed52; font-size: 10px; letter-spacing: 2px; margin-top: 26px; }
+h1 { font-size: 40px; line-height: 1.05; letter-spacing: -1.5px; margin: 14px 0; }
+h2 { font-size: 15px; margin: 0; }
+p { font-size: 14px; line-height: 1.5; }
+.intro { color: #bac3bd; max-width: 520px; }
+.panel { border: 1px solid #48554a; border-radius: 8px; padding: 16px; margin-top: 20px; background: #1c2320; }
+.panel p { margin: 8px 0; }
+.actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+button { border: 1px solid transparent; border-radius: 6px; background: #d7ed52; color: #172019; padding: 12px 16px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+button:focus-visible { outline: 2px solid #d7ed52; outline-offset: 4px; }
+button:disabled { opacity: .4; cursor: default; }
+.secondary { background: #29312d; color: #f3f4ed; border-color: #69756e; }
+.quiet { color: #bac3bd; background: transparent; padding: 8px; font-weight: 400; }
+.note, #linux-note { color: #a7b3aa; font-size: 12px; }
+.output { padding: 16px 0; min-height: 70px; }
+#status { margin: 0 0 10px; }
+progress { width: 100%; accent-color: #d7ed52; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; color: #e9bdb3; max-height: 200px; overflow: auto; }
+summary { font-size: 12px; color: #b7c0ba; cursor: pointer; }
+footer { display: flex; justify-content: space-between; border-top: 1px solid #37423a; padding-top: 10px; margin-top: 14px; }
+[hidden] { display: none !important; }
