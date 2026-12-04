@@ -1,33 +1,32 @@
-## Fixed in preview 2
+# Download, open, listen
 
-Fixed the app-directory resolution failure when the developer checkout contains nested `index.js` files (for example Tauri's Node CLI). Spicetify could load that Node binding instead of Album Mode, leaving the global button visible but the route broken. Installation now isolates runtime files under `00-runtime` and verifies the actual native CLI resolution before applying. Added a real-CLI regression on the three build platforms.
+This preview adds **Windows 10/11 x64 setup (.exe)** alongside the Mac DMGs and Linux AppImage/DEB packages.
 
-A first download-first preview of Album Mode for Spotify desktop.
+1. Download the package for your computer and open it.
+2. Launch Album Mode Installer and click **Install & open Album Mode**.
+3. Spotify starts and the album view opens when its navigation is ready.
 
-## Downloads
+Git, Node.js, Rust, GitHub accounts and terminal commands are not required by end users. The setup bundles verified Spicetify 2.46.7 and the Windows package includes a WebView2 bootstrapper. First setup still needs internet. Spotify desktop must already be installed, opened and signed in.
 
-- Mac Apple Silicon: `darwin-arm64.dmg`
-- Mac Intel: `darwin-amd64.dmg`
-- Linux x64: `.AppImage` or `.deb`
+## Windows
 
-Download the package for your computer, open the installer and choose **Install / update**. Spotify desktop must already be installed, opened and signed in. Git, Node.js, Rust and a separately installed Spicetify are not required. The installer bundles a SHA-256-verified Spicetify 2.46.7 distribution.
+Use `Album-Mode-0.3.0-preview-windows-x64-setup.exe`. Installation is per-user. The supported Spotify client is the desktop edition from Spotify's website. A Microsoft Store installation receives an explanatory GUI message and compatible-download link; it is not silently replaced. Windows ARM is not included in this x64 preview.
 
-## Included
+The setup is not Authenticode-signed; Windows may display a publisher/SmartScreen warning. Mac packages are still not Developer ID signed/notarized. Do not disable system security protections.
 
-- Crates interface, release years and a dedicated album listening view.
-- Global record-icon button in Spotify's top bar: **Open Album Mode**.
-- Guided Install/update, Repair and Remove; other customizations are preserved.
-- Verification of the files actually applied to Spotify before showing success.
-- Setup/error guidance and a Linux user-specific permission action for supported native Spotify folders.
+## Included and verified
 
-## Preview limitations
+- Crates interface, release years, artist search, focused album view and the global Spotify record-icon button.
+- Install/open, repair and remove, preserving other Spicetify registrations.
+- Isolated `00-runtime` files and a real-CLI test preventing nested build dependencies from becoming the app.
+- Applied scripts/styles verification before restart.
+- One-time startup request handled by Spotify itself after its navigation is ready, rather than an early OS deep link.
+- Windows packaged-binary smoke test with developer tools excluded from PATH; native build, engine and packaging checks on all four build targets.
 
-Mac packages are not Developer ID signed or notarized. macOS may block the first launch; review the app in Privacy & Security. App Management permission is separately needed to modify Spotify. Do not disable Gatekeeper.
+## Limits
 
-Linux targets native Spotify on Ubuntu 22.04+/Debian 12-class x64 desktops with WebKitGTK 4.1. For AppImage, allow execution in file properties; FUSE may be required. The DEB package declares dependencies. Flatpak, Snap, Nix and Linux ARM are not supported by this installer preview. Optional ACL permission handling needs polkit and acl and leaves the user access rule in place after removal.
+Linux targets native Spotify on Ubuntu 22.04+/Debian 12-class x64 desktops with WebKitGTK 4.1. Flatpak, Snap, Nix and Linux ARM are not supported by this installer preview. Optional ACL permissions require acl/polkit and leave a user access rule after removal.
 
-First setup still needs internet for some Spicetify preprocessing. Arbitrary outdated/broken Spicetify backups are reported rather than silently restored. Actual Spotify audio compatibility on every system has not been established; album-end silence remains an unresolved runtime limitation. Native compilation and simulated tests do not prove audible behavior. Linux release packaging also extracts the AppImage and DEB to verify the bundled app sources before publication.
+Simulated Spotify fixtures, native builds and installer smoke tests do not prove actual audio behavior on every system. Album-end silence remains an unresolved runtime limitation. See README and docs/TESTING.md for manual checks.
 
-See the README and docs/DISTRIBUTION.md for setup, manual routes and developer instructions. SHA-256 files are attached for the packages.
-
-[Native build and engine tests](https://github.com/micheledeantoni/album-mode/actions/runs/{{BUILD_RUN}}). Source lockfiles pin the dependencies resolved in this build.
+[Build, package and smoke-test results](https://github.com/micheledeantoni/album-mode/actions/runs/{{BUILD_RUN}}). SHA-256 files are attached for each platform.

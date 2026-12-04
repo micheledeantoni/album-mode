@@ -18,19 +18,29 @@ No backend, app build step or API keys are needed to run Album Mode. The desktop
 
 ## Download: no Git or Node required
 
-Download the [desktop installer preview](https://github.com/micheledeantoni/album-mode/releases/tag/v0.2.0-preview.2), open it, then choose **Install / update**. It includes Album Mode and Spicetify. Spotify desktop must already be installed and you must have opened it and signed in.
+Download the [desktop installer preview](https://github.com/micheledeantoni/album-mode/releases/tag/v0.3.0-preview.1), open it, then choose **Install & open Album Mode**. The installer prepares the app and launches Spotify; the album view opens after Spotify finishes loading. It includes Album Mode and Spicetify. Spotify desktop must already be installed and you must have opened it and signed in.
 
 | Your computer | Download |
 | --- | --- |
-| Mac with Apple Silicon | [Mac Apple Silicon DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-darwin-arm64.dmg) |
-| Mac with Intel | [Mac Intel DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-darwin-amd64.dmg) |
-| Linux x64 | [AppImage](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-linux-amd64.AppImage) · [Debian/Ubuntu package](https://github.com/micheledeantoni/album-mode/releases/download/v0.2.0-preview.2/Album-Mode-0.2.0-preview-linux-amd64.deb) |
+| Mac with Apple Silicon | [Mac Apple Silicon DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.3.0-preview.1/Album-Mode-0.3.0-preview-darwin-arm64.dmg) |
+| Mac with Intel | [Mac Intel DMG](https://github.com/micheledeantoni/album-mode/releases/download/v0.3.0-preview.1/Album-Mode-0.3.0-preview-darwin-amd64.dmg) |
+| Windows 10/11 x64 | [Download Windows setup (.exe)](https://github.com/micheledeantoni/album-mode/releases/download/v0.3.0-preview.1/Album-Mode-0.3.0-preview-windows-x64-setup.exe) |
+| Linux x64 | [AppImage](https://github.com/micheledeantoni/album-mode/releases/download/v0.3.0-preview.1/Album-Mode-0.3.0-preview-linux-amd64.AppImage) · [Debian/Ubuntu package](https://github.com/micheledeantoni/album-mode/releases/download/v0.3.0-preview.1/Album-Mode-0.3.0-preview-linux-amd64.deb) |
 
 **Mac preview: not notarized.** macOS may block it; review the app in Privacy & Security. App Management permission is separately required to modify Spotify. Production signing needs Apple Developer credentials. Linux preview supports native Spotify packages on the documented system baseline; Flatpak, Snap, Nix and Linux ARM need separate adapters. See [installer behavior, permissions and platform limits](docs/DISTRIBUTION.md).
 
-The installer also offers **Repair** and **Remove**. It preserves other Spicetify customizations. Package checksums are attached to the release. Windows currently uses the manual route below.
+The installer also offers **Repair** and **Remove**. It preserves other Spicetify customizations. Package checksums are attached to the release. The Windows setup installs for the current user, bundles Spicetify, and provisions WebView2 when needed. It is an unsigned preview and Windows may show a publisher/SmartScreen warning. No GitHub account, Git, Node.js or PowerShell commands are required for the download route.
 
 The **Crates** interface uses three side-by-side record bins, one lead sleeve per category, charcoal backgrounds and lime accents. On small windows the bins stack vertically; selecting an album opens the focused listening screen.
+
+### Try it as a new Windows user
+
+1. Install the Spotify desktop client from Spotify's website, open it and sign in. The Microsoft Store edition is not supported by this installer preview; the GUI provides a compatible-download link when it detects that edition.
+2. Download **Windows setup (.exe)** from the table above and open it. Follow the setup wizard and launch Album Mode Installer from its finish page or Start menu shortcut.
+3. Click **Install & open Album Mode**. It finds Spotify, installs the bundled customization, verifies the files and starts Spotify. It waits for Spotify's own navigation before opening the album view; it does not start music automatically.
+4. On subsequent use, the same shortcut and **Open Album Mode** action can reapply/repair and open the mode. No source ZIP, Git clone or terminal command is needed.
+
+The setup includes the WebView2 bootstrapper; first-time WebView2 setup and Spicetify preprocessing still need internet. It does not install Spotify for you or silently replace a Microsoft Store installation.
 
 ## Contribute
 
