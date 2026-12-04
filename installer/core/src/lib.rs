@@ -61,6 +61,24 @@ pub fn check_native(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub fn prefer_native_desktop(cli: &mut impl Runner, candidates: &[PathBuf], prefs: &Path) -> Result<(), String> {
+    let config_output = cli.run(&["-c"])?;
+    let config = PathBuf::from(config_output.trim());
+    if !config.is_file() { cli.run(&["config"])?; }
+    let ini = fs::read_to_string(&config).map_err(|e| e.to_string())?;
+    let current = setting(&ini, "Setting", "spotify_path");
+    if !current.is_empty() && check_native(Path::new(&current)).is_ok() { return Ok(()); }
+    // After the user installs/signs into the desktop edition, Check again must
+    // recover from the old Store path without asking for a config command.
+    if prefs.is_file() {
+        if let Some(native) = candidates.iter().find(|candidate| check_native(candidate).is_ok()) {
+            cli.run(&["config", "spotify_path", native.to_str().ok_or("Invalid Spotify path")?])?;
+            cli.run(&["config", "prefs_path", prefs.to_str().ok_or("Invalid preferences path")?])?;
+        }
+    }
+    Ok(())
+}
+
 pub fn inspect(cli: &mut impl Runner) -> Result<Inspection, String> {
     let config_output = cli.run(&["-c"])?;
     // -c is a machine-readable path in the pinned CLI. Do not accept terminal banners as paths.
@@ -199,7 +217,13 @@ mod tests {
             if args.first() == Some(&"config") {
                 let mut ini = fs::read_to_string(&self.config).unwrap();
                 let key = args[1]; let val = args[2];
-                let old = setting(&ini, "AdditionalOptions", key);
+                let section = if key == "spotify_path" || key == "prefs_path" { "Setting" } else { "AdditionalOptions" };
+                let old = setting(&ini, section, key);
+                if section == "Setting" {
+                    ini = ini.replace(&format!("{key} = {old}"), &format!("{key} = {val}"));
+                    fs::write(&self.config, ini).unwrap();
+                    return Ok(String::new());
+                }
                 let mut values: Vec<&str> = old.split('|').filter(|s| !s.is_empty()).collect();
                 if let Some(remove) = val.strip_suffix('-') { values.retain(|v| *v != remove); }
                 else if !values.contains(&val) { values.push(val); }
@@ -292,6 +316,14 @@ mod tests {
         let (_tmp, mut cli, app, _) = fixture(false);
         assert!(install(&mut cli, &app, &mut |_| {}).is_err());
         assert!(!cli.calls.iter().any(|args| args[0] == "restart"));
+    }
+    #[test] fn retry_after_installing_desktop_recovers_from_a_store_config() {
+        let (_tmp, mut cli, _, spotify) = fixture(true);
+        let prefs = PathBuf::from(setting(&fs::read_to_string(&cli.config).unwrap(), "Setting", "prefs_path"));
+        cli.run(&["config", "spotify_path", r"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic"]).unwrap();
+        prefer_native_desktop(&mut cli, &[spotify.clone()], &prefs).unwrap();
+        assert_eq!(inspect(&mut cli).unwrap().spotify, spotify.to_string_lossy());
+        assert!(!cli.calls.iter().flatten().any(|arg| arg == "apply"));
     }
     #[test] fn unsupported_packages_are_explicit() { assert!(check_native(Path::new("/var/lib/flatpak/app/spotify")).unwrap_err().contains("native")); }
 }

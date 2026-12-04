@@ -72,6 +72,20 @@ fn cli(app: &tauri::AppHandle) -> Result<Cli, String> {
     *known = Some(binary.clone());
     Ok(Cli { binary })
 }
+fn prepared_cli(app: &tauri::AppHandle) -> Result<Cli, String> {
+    let mut runner = cli(app)?;
+    #[cfg(target_os = "windows")]
+    {
+        let mut candidates = Vec::new();
+        for key in ["APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(base) = std::env::var_os(key) { candidates.push(PathBuf::from(base).join("Spotify")); }
+        }
+        if let Some(roaming) = std::env::var_os("APPDATA") {
+            core::prefer_native_desktop(&mut runner, &candidates, &PathBuf::from(roaming).join("Spotify/prefs"))?;
+        }
+    }
+    Ok(runner)
+}
 // All mutating and inspecting commands share a lock: a second window/click cannot race an apply.
 fn guarded<T>(app: &tauri::AppHandle, task: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     let state = app.state::<State>();
@@ -83,13 +97,13 @@ fn guarded<T>(app: &tauri::AppHandle, task: impl FnOnce() -> Result<T, String>) 
 }
 #[tauri::command]
 async fn inspect(app: tauri::AppHandle) -> Result<core::Inspection, String> {
-    tauri::async_runtime::spawn_blocking(move || guarded(&app, || core::inspect(&mut cli(&app)?)))
+    tauri::async_runtime::spawn_blocking(move || guarded(&app, || core::inspect(&mut prepared_cli(&app)?)))
         .await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn perform(app: tauri::AppHandle, action: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || guarded(&app, || {
-        let mut runner = cli(&app)?;
+        let mut runner = prepared_cli(&app)?;
         let mut progress = |text: &str| { let _ = app.emit("progress", text); };
         match action.as_str() {
             "install" | "repair" => {
@@ -121,7 +135,7 @@ fn open_help(topic: String) -> Result<(), String> {
 async fn grant_linux_access(app: tauri::AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || guarded(&app, || {
         if !cfg!(target_os = "linux") { return Err("This action is only available on Linux.".into()); }
-        let info = core::inspect(&mut cli(&app)?)?;
+        let info = core::inspect(&mut prepared_cli(&app)?)?;
         let target = std::fs::canonicalize(&info.spotify).map_err(|e| e.to_string())?;
         if !["/usr/share/spotify", "/opt/spotify", "/usr/lib/spotify"].iter().any(|p| target == Path::new(p)) {
             return Err("Automatic folder access is limited to the supported native Spotify locations. See the setup guide for this package.".into());
