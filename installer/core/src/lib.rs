@@ -49,6 +49,10 @@ pub fn inspect(cli: &mut impl Runner) -> Result<Inspection, String> {
     // -c is a machine-readable path in the pinned CLI. Do not accept terminal banners as paths.
     let config = PathBuf::from(config_output.trim());
     if !config.is_absolute() { return Err("Spicetify did not return an absolute configuration path.".into()); }
+    if !config.is_file() {
+        // -c only returns a path. A first-time install must explicitly initialize defaults.
+        cli.run(&["config"])?;
+    }
     let ini = fs::read_to_string(&config).map_err(|e| format!("Cannot read Spicetify configuration: {e}"))?;
     let spotify = setting(&ini, "Setting", "spotify_path");
     let prefs = setting(&ini, "Setting", "prefs_path");
@@ -149,13 +153,17 @@ pub fn remove(cli: &mut impl Runner, progress: &mut impl FnMut(&str)) -> Result<
 mod tests {
     use super::*;
     use tempfile::TempDir;
-    struct Fake { config: PathBuf, calls: Vec<Vec<String>>, fail: Option<String> }
+    struct Fake { config: PathBuf, calls: Vec<Vec<String>>, fail: Option<String>, initial_config: String }
     impl Runner for Fake {
         fn run(&mut self, args: &[&str]) -> Result<String, String> {
             self.calls.push(args.iter().map(|s| s.to_string()).collect());
             if self.fail.as_ref().map(|s| args.contains(&s.as_str())).unwrap_or(false) { return Err("permission denied".into()); }
             if args == ["-c"] { return Ok(self.config.to_string_lossy().into()); }
             if args == ["--version"] { return Ok("2.46.7".into()); }
+            if args == ["config"] {
+                if !self.config.is_file() { fs::write(&self.config, &self.initial_config).unwrap(); }
+                return Ok(String::new());
+            }
             if args.first() == Some(&"config") {
                 let mut ini = fs::read_to_string(&self.config).unwrap();
                 let key = args[1]; let val = args[2];
@@ -178,11 +186,18 @@ mod tests {
         let config = tmp.path().join("config-xpui.ini");
         fs::write(&config, format!("[Setting]\nspotify_path = {}\nprefs_path = {}\n[AdditionalOptions]\ncustom_apps = other-app\nextensions = other.js\n[Preprocesses]\nexpose_apis = 1\n", spotify.display(), prefs.display())).unwrap();
         for name in ASSETS.iter().copied().chain(std::iter::once(LAUNCHER)) { fs::write(app.join(name), format!("content of {name}")).unwrap(); }
-        (tmp, Fake { config, calls: vec![], fail: None }, app, spotify)
+        let initial_config = fs::read_to_string(&config).unwrap();
+        (tmp, Fake { config, calls: vec![], fail: None, initial_config }, app, spotify)
     }
     fn emulate_applied(app: &Path, spotify: &Path) {
         fs::copy(app.join("index.js"), spotify.join("Apps/xpui/spicetify-routes-album-mode.js")).unwrap();
         fs::copy(app.join(LAUNCHER), spotify.join("Apps/xpui/extensions").join(LAUNCHER)).unwrap();
+    }
+    #[test] fn first_launch_bootstraps_a_missing_cli_config() {
+        let (_tmp, mut cli, _, _) = fixture(true);
+        fs::remove_file(&cli.config).unwrap();
+        assert!(inspect(&mut cli).is_ok());
+        assert!(cli.calls.contains(&vec!["config".into()]));
     }
     #[test] fn ini_sections_do_not_confuse_other_keys() {
         assert_eq!(setting("[Other]\nkey = wrong\n[Setting]\nkey = a=b\n", "Setting", "key"), "a=b");
