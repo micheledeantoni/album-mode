@@ -116,7 +116,7 @@ xdg-open "spotify:app:album-mode"
 Start-Process "spotify:app:album-mode"
 ```
 
-Choose an artist, select an album, and playback starts from its first track. **Back to albums** ends the listening session and restores the native settings changed for that session. Exit Album Mode returns to Spotify. Pause and volume remain available in the bottom bar.
+Choose an artist, select an album, and playback starts from its first track. **Back to albums** lets you browse without ending the listening session or changing playback. Use **Now listening · [album title]** on Home to return to the current album without restarting it, including while paused. After the album ends, this button becomes **View album**. Exit Album Mode returns to Spotify and restores the native settings changed for the session. Pause and volume remain available in the bottom bar.
 
 ## Where the installer writes
 

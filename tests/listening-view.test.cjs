@@ -34,8 +34,16 @@ const album = {
     items: [{ uri: "spotify:artist:a", profile: { name: "Artist A" } }],
   },
   tracks: [
-    { uri: "spotify:track:a", name: "Opening song" },
-    { uri: "spotify:track:b", name: "Closing song" },
+    {
+      uri: "spotify:track:a",
+      name: "Opening song",
+      duration: { totalMilliseconds: 180000 },
+    },
+    {
+      uri: "spotify:track:b",
+      name: "Closing song",
+      duration: { totalMilliseconds: 180000 },
+    },
   ],
 };
 function deferred() {
@@ -53,21 +61,56 @@ function setup() {
     intervals = new Set();
   const calls = [],
     searches = [];
-  let subscriber;
+  let subscriber,
+    playing = false,
+    position = 0;
+  const player = {
+    data: null,
+    isPlaying: () => playing,
+    getProgress: () => position,
+    getDuration: () => 180000,
+    getVolume: () => 0.5,
+    pause: () => {
+      calls.push("pause");
+      playing = false;
+    },
+    play: () => {
+      calls.push("resume");
+      playing = true;
+    },
+    seek: (value) => {
+      calls.push("seek");
+      position = value;
+    },
+    addEventListener(event, fn) {
+      if (!playerListeners.has(event)) playerListeners.set(event, new Set());
+      playerListeners.get(event).add(fn);
+    },
+    removeEventListener(event, fn) {
+      playerListeners.get(event)?.delete(fn);
+    },
+  };
+  function setPlayback({
+    index = 0,
+    progress = 42000,
+    paused = false,
+    currentAlbum = album,
+  } = {}) {
+    playing = !paused;
+    position = progress;
+    player.data = {
+      context: { uri: currentAlbum.uri },
+      item: currentAlbum.tracks[index],
+      index: { itemIndex: index },
+    };
+    for (const event of ["songchange", "onplaypause"])
+      playerListeners.get(event)?.forEach((fn) => fn());
+  }
   const context = vm.createContext({
     Spicetify: {
       React,
       Platform: { History: { push: (route) => calls.push(route) } },
-      Player: {
-        addEventListener(event, fn) {
-          if (!playerListeners.has(event))
-            playerListeners.set(event, new Set());
-          playerListeners.get(event).add(fn);
-        },
-        removeEventListener(event, fn) {
-          playerListeners.get(event)?.delete(fn);
-        },
-      },
+      Player: player,
     },
     setTimeout,
     clearTimeout,
@@ -122,6 +165,8 @@ function setup() {
   return {
     ...view,
     context,
+    player,
+    setPlayback,
     calls,
     searches,
     start,
@@ -250,4 +295,150 @@ test("unmount cleans up React subscriptions, player listeners and refresh timers
   assert.equal(f.intervals.size, 0);
   assert.ok([...f.playerListeners.values()].every((group) => group.size === 0));
   assert.equal(f.context.__albumModeViewReady, false);
+});
+
+async function beginListening(f, playback = {}) {
+  await select(f);
+  await act(async () => {
+    f.publish({ album, status: "listening" });
+    f.setPlayback(playback);
+    f.start.resolve();
+  });
+}
+
+test("Home has no Now listening action before an album is selected", async () => {
+  const f = setup();
+  await act(async () => {});
+  assert.equal(f.queryByRole("button", { name: /Now listening/ }), null);
+});
+
+test("Back to albums and Now listening preserve playback and each view's scroll position", async () => {
+  const f = setup();
+  const main = f.getByRole("main");
+  main.scrollTop = 480;
+  await beginListening(f);
+  assert.equal(main.scrollTop, 0);
+  main.scrollTop = 220;
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  assert.equal(main.scrollTop, 480);
+  assert.equal(f.queryByRole("region", { name: "Album tracks" }), null);
+  const back = f.getByRole("button", {
+    name: "Now listening · Selected album",
+  });
+  assert.equal(document.activeElement, back);
+  assert.equal(f.player.isPlaying(), true);
+  assert.equal(f.player.getProgress(), 42000);
+  fireEvent.click(back);
+  assert.equal(main.scrollTop, 220);
+  assert.ok(f.getByRole("region", { name: "Album tracks" }));
+  assert.equal(
+    document.activeElement,
+    f.getByRole("heading", { name: album.name }),
+  );
+  assert.equal(f.player.isPlaying(), true);
+  assert.equal(f.player.getProgress(), 42000);
+  assert.deepEqual(f.calls, [album.uri]);
+  assert.equal(
+    f.queryByRole("button", { name: "End listening session" }),
+    null,
+  );
+});
+
+test("returning to Now listening leaves a paused album paused at the same position", async () => {
+  const f = setup();
+  await beginListening(f, { paused: true, progress: 91000 });
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  fireEvent.click(
+    f.getByRole("button", { name: "Now listening · Selected album" }),
+  );
+  assert.ok(f.getByRole("button", { name: "Play", exact: true }));
+  assert.equal(f.player.isPlaying(), false);
+  assert.equal(f.player.getProgress(), 91000);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("the current song stays up to date when the album advances while browsing", async () => {
+  const f = setup();
+  await beginListening(f);
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await act(async () => {
+    f.setPlayback({ index: 1, progress: 12000 });
+    f.publish({ album, status: "listening", index: 1 });
+  });
+  assert.ok(f.getByRole("button", { name: "Now listening · Selected album" }));
+  fireEvent.click(
+    f.getByRole("button", { name: "Now listening · Selected album" }),
+  );
+  const tracks = within(f.getByRole("region", { name: "Album tracks" }));
+  assert.equal(
+    tracks.getByText("Closing song").closest("li").getAttribute("aria-current"),
+    "true",
+  );
+  assert.equal(f.player.getProgress(), 12000);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("completion while browsing leaves Home and focus in place and offers View album", async () => {
+  const f = setup();
+  await beginListening(f);
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  const input = f.getByLabelText("Find albums by artist");
+  input.focus();
+  await act(async () => {
+    f.publish({ album, status: "complete" });
+    f.setPlayback({ index: 1, progress: 180000, paused: true });
+  });
+  assert.equal(document.activeElement, input);
+  assert.equal(f.queryByRole("region", { name: "Album tracks" }), null);
+  fireEvent.click(
+    f.getByRole("button", { name: "View album · Selected album" }),
+  );
+  assert.ok(f.getByText("Nothing is playing. Take your time."));
+  assert.equal(f.player.isPlaying(), false);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("starting another album updates Now listening and resets the listening scroll", async () => {
+  const f = setup();
+  const other = { ...album, uri: "spotify:album:other", name: "Another album" };
+  f.context.catalog.artistAlbums = async () => [album, other];
+  await beginListening(f);
+  f.getByRole("main").scrollTop = 240;
+  const card = await f.findByRole("button", {
+    name: "Play Another album from the first track",
+  });
+  await act(async () => {
+    fireEvent.click(card);
+    f.publish({ album: other, status: "listening" });
+    f.setPlayback({ currentAlbum: other, progress: 0 });
+  });
+  assert.equal(f.getByRole("main").scrollTop, 0);
+  assert.ok(f.getByRole("heading", { name: other.name }));
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  fireEvent.click(
+    f.getByRole("button", { name: "Now listening · Another album" }),
+  );
+  assert.ok(f.getByRole("heading", { name: other.name }));
+  assert.deepEqual(f.calls, [album.uri, other.uri]);
+});
+
+test("Exit Album Mode still releases the session when invoked from Home", async () => {
+  const f = setup();
+  await beginListening(f);
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  assert.deepEqual(f.calls, [album.uri]);
+  fireEvent.click(f.getByRole("button", { name: "Exit Album Mode" }));
+  assert.deepEqual(f.calls, [album.uri, "exit", "/"]);
+  assert.equal(f.queryByRole("button", { name: /Now listening/ }), null);
+});
+
+test("a released session removes the Home return action", async () => {
+  const f = setup();
+  await beginListening(f);
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await act(async () => {
+    f.publish(null);
+  });
+  assert.equal(f.queryByRole("button", { name: /Now listening/ }), null);
+  assert.ok(f.getByRole("heading", { name: "Find your next record." }));
 });
