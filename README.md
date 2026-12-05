@@ -10,6 +10,7 @@ Find an artist, choose a record, and settle into its track list. The listening s
 - Artist search with full-length albums in release order, including their years.
 - A dedicated listening screen as soon as you select an album.
 - Ordered tracks, current-song highlighting, play/pause, volume and album progress.
+- Click a track title to continue the album from that song, with the remaining tracks in album order.
 - Up to three same-artist albums and three similar albums, selected explicitly.
 
 No backend, app build step or API keys are needed to run Album Mode. The desktop installer bundles its runtime; the manual source installer and tests use Node.js. Spotify runs the custom app itself.
@@ -116,7 +117,7 @@ xdg-open "spotify:app:album-mode"
 Start-Process "spotify:app:album-mode"
 ```
 
-Choose an artist, select an album, and playback starts from its first track. **Back to albums** ends the listening session and restores the native settings changed for that session. Exit Album Mode returns to Spotify. Pause and volume remain available in the bottom bar.
+Choose an artist, select an album, and playback starts from its first track. On the listening screen, click a track title to start that song from its beginning and continue through the rest of the album in order. **Back to albums** ends the listening session and restores the native settings changed for that session. Exit Album Mode returns to Spotify. Pause and volume remain available in the bottom bar.
 
 ## Where the installer writes
 

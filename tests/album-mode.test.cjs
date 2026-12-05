@@ -788,3 +788,190 @@ test("diagnostics require explicit opt-in and stop recording when disabled", asy
   await f.controller.exit();
   assert.equal(f.logs.length, 1);
 });
+
+function setAlbumTracks(f, uris) {
+  f.album.tracksV2 = {
+    totalCount: uris.length,
+    items: uris.map((uri) => ({
+      track: { uri, playability: { playable: true } },
+    })),
+  };
+}
+function acknowledgeTrack(f, index, playbackId = `selected-${index}`) {
+  f.player.data.item = {
+    uri: f.album.tracksV2.items[index].track.uri,
+    uid: `album-mode:${index}`,
+  };
+  f.player.data.index = { itemIndex: index };
+  f.player.data.playbackId = playbackId;
+  f.emit();
+}
+
+test("starting from a middle track keeps the complete album context and continues in order", async () => {
+  const f = setup();
+  setAlbumTracks(f, ["one", "two", "three", "four"]);
+  await f.controller.start(f.album, 1);
+  const play = f.calls.find((call) => call[0] === "play");
+  assert.deepEqual(
+    Array.from(play[1].pages[0].items, (item) => item.uri),
+    ["one", "two", "three", "four"],
+  );
+  assert.equal(play[1].uri, f.album.uri);
+  assert.equal(play[3].skipTo.index, 1);
+  assert.equal(play[3].seekTo, 0);
+  assert.equal(play[3].shuffle, false);
+  assert.equal(play[3].repeat, 0);
+  assert.equal(f.controller.current.index, 1);
+  assert.equal(f.controller.current.started, false);
+  acknowledgeTrack(f, 1);
+  assert.equal(f.controller.current.started, true);
+  acknowledgeTrack(f, 2);
+  assert.equal(f.controller.current.index, 2);
+  assert.equal(f.controller.current.status, "listening");
+  assert.equal(f.calls.filter((call) => call[0] === "play").length, 1);
+  acknowledgeTrack(f, 3);
+  f.progress(10000);
+  f.emit();
+  await f.flush();
+  assert.equal(f.controller.current.status, "complete");
+  assert.equal(f.player.isPlaying(), false);
+  assert.equal(await f.settings.autoPlay.getValue(), false);
+  await f.controller.exit();
+  assert.equal(await f.settings.autoPlay.getValue(), true);
+  assert.equal(f.player.getShuffle(), true);
+  assert.equal(f.player.getRepeat(), 2);
+});
+
+test("invalid starting positions fail before settings or playback change", async () => {
+  const f = setup();
+  for (const index of [-1, 0.5, NaN, Infinity, 2]) {
+    await assert.rejects(
+      f.controller.start(f.album, index),
+      /Choose an available track/,
+    );
+    assert.equal(f.controller.current, null);
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.settingWrites.length, 0);
+  }
+});
+
+test("a stale displayed track cannot silently start a different song", async () => {
+  const f = setup();
+  await f.controller.start(f.album);
+  const previous = f.controller.current;
+  const displayed = { ...previous.album, tracks: [...previous.album.tracks] };
+  displayed.tracks[1] = { uri: "removed-track" };
+  const writes = f.settingWrites.length;
+  await assert.rejects(
+    f.controller.start(displayed, 1),
+    /track list has changed/,
+  );
+  assert.equal(f.controller.current, previous);
+  assert.equal(f.calls.filter((call) => call[0] === "play").length, 1);
+  assert.equal(f.settingWrites.length, writes);
+  assert.equal(f.listeners.size, 3);
+});
+
+test("the final track can be selected directly and its end still stops the album", async () => {
+  const f = setup();
+  await f.controller.start(f.album, 1);
+  f.emit();
+  assert.equal(f.controller.current.started, false);
+  acknowledgeTrack(f, 1);
+  assert.equal(f.controller.current.finalDetected, true);
+  f.progress(10000);
+  f.tick();
+  await f.flush();
+  assert.equal(f.controller.current.status, "complete");
+  assert.equal(f.player.isPlaying(), false);
+});
+
+test("choosing an earlier track starts a new ordered session and preserves the original settings snapshot", async () => {
+  const f = setup();
+  setAlbumTracks(f, ["one", "two", "three"]);
+  await f.controller.start(f.album);
+  acknowledgeTrack(f, 1);
+  await f.controller.start(f.controller.current.album, 0);
+  assert.equal(f.controller.current.index, 0);
+  assert.equal(f.controller.current.started, false);
+  acknowledgeTrack(f, 0, "restarted");
+  acknowledgeTrack(f, 1, "next");
+  assert.equal(f.controller.current.index, 1);
+  assert.equal(f.controller.current.status, "listening");
+  assert.equal(f.calls.filter((call) => call[0] === "play").length, 2);
+  assert.equal(
+    f.calls.some((call) => call[0] === "pause"),
+    false,
+  );
+  await f.controller.exit();
+  assert.equal(f.player.getShuffle(), true);
+  assert.equal(f.player.getRepeat(), 2);
+  assert.equal(await f.settings.autoPlay.getValue(), true);
+});
+
+test("a duplicate URI at another album position does not acknowledge the selected track", async () => {
+  const f = setup();
+  setAlbumTracks(f, ["one", "two", "one"]);
+  f.player.data.item.uid = "album-mode:0";
+  await f.controller.start(f.album, 2);
+  assert.equal(f.controller.current.started, false);
+  f.emit();
+  assert.equal(f.controller.current.started, false);
+  assert.equal(f.controller.current.status, "listening");
+  acknowledgeTrack(f, 2);
+  assert.equal(f.controller.current.started, true);
+  assert.equal(f.controller.current.index, 2);
+});
+
+test("a track selection preserves an explicit queue and does not issue playback", async () => {
+  const f = setup();
+  f.queue.queued.push({ uri: "queued", uid: "preserved" });
+  await assert.rejects(
+    f.controller.start(f.album, 1),
+    /queued tracks have been preserved/,
+  );
+  assert.equal(f.queue.queued[0].uid, "preserved");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.settingWrites.length, 0);
+});
+
+test("an unrequested jump still interrupts an album started from the middle", async () => {
+  const f = setup();
+  setAlbumTracks(f, ["one", "two", "three", "four"]);
+  await f.controller.start(f.album, 1);
+  acknowledgeTrack(f, 1);
+  acknowledgeTrack(f, 3);
+  await f.flush();
+  assert.equal(f.controller.current.status, "interrupted");
+  assert.equal(f.player.isPlaying(), false);
+});
+
+test("reselecting the current final track waits for the new playback instead of treating it as a repeat", async () => {
+  const f = setup();
+  await f.controller.start(f.album, 1);
+  acknowledgeTrack(f, 1, "old-final-playback");
+  f.progress(8000);
+  await f.controller.start(f.controller.current.album, 1);
+  assert.equal(f.controller.current.started, false);
+  assert.equal(f.controller.current.status, "listening");
+  f.progress(0);
+  acknowledgeTrack(f, 1, "new-final-playback");
+  assert.equal(f.controller.current.started, true);
+  assert.equal(f.controller.current.status, "listening");
+  assert.equal(
+    f.calls.some((call) => call[0] === "pause"),
+    false,
+  );
+});
+
+test("an ambiguous duplicate URI without a track index cannot acknowledge a start", async () => {
+  const f = setup();
+  setAlbumTracks(f, ["one", "two", "one"]);
+  await f.controller.start(f.album, 2);
+  assert.equal(f.controller.current.started, false);
+  f.controller.current.deadline = 0;
+  f.emit();
+  await f.flush();
+  assert.equal(f.controller.current.status, "interrupted");
+  assert.equal(f.player.isPlaying(), false);
+});

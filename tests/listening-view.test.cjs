@@ -52,7 +52,8 @@ function setup() {
     playerListeners = new Map(),
     intervals = new Set();
   const calls = [],
-    searches = [];
+    searches = [],
+    startIndices = [];
   let subscriber;
   const context = vm.createContext({
     Spicetify: {
@@ -99,8 +100,9 @@ function setup() {
   });
   const publish = (current) => subscriber?.({ current, error: null });
   const controller = {
-    start: (selected) => {
+    start: (selected, startIndex = 0) => {
       calls.push(selected.uri);
+      startIndices.push(startIndex);
       return start.promise;
     },
     exit: () => {
@@ -124,6 +126,7 @@ function setup() {
     context,
     calls,
     searches,
+    startIndices,
     start,
     publish,
     listeners,
@@ -250,4 +253,104 @@ test("unmount cleans up React subscriptions, player listeners and refresh timers
   assert.equal(f.intervals.size, 0);
   assert.ok([...f.playerListeners.values()].every((group) => group.size === 0));
   assert.equal(f.context.__albumModeViewReady, false);
+});
+
+async function openListeningTracks(f) {
+  await select(f);
+  await act(async () => {
+    f.publish({ album, status: "listening" });
+    f.start.resolve();
+  });
+}
+
+test("track titles continue the album at the chosen index without replacing the track list", async () => {
+  const f = setup();
+  await openListeningTracks(f);
+  const tracks = f.getByRole("region", { name: "Album tracks" });
+  const song = f.getByRole("button", {
+    name: "Continue Selected album from track 2: Closing song",
+  });
+  song.focus();
+  await act(async () => {
+    fireEvent.click(song);
+  });
+  assert.deepEqual(f.startIndices, [0, 1]);
+  assert.equal(f.getByRole("region", { name: "Album tracks" }), tracks);
+  assert.equal(document.activeElement, song);
+  assert.equal(f.queryByText("Preparing your album…"), null);
+});
+
+test("the first song is an explicit album restart from track zero", async () => {
+  const f = setup();
+  await openListeningTracks(f);
+  await act(async () => {
+    fireEvent.click(
+      f.getByRole("button", {
+        name: "Continue Selected album from track 1: Opening song",
+      }),
+    );
+  });
+  assert.deepEqual(f.startIndices, [0, 0]);
+});
+
+test("track selection is disabled while a request is pending and repeated clicks cannot start twice", async () => {
+  const f = setup();
+  await openListeningTracks(f);
+  const next = deferred();
+  f.context.runtime.controller.start = (selected, index) => {
+    f.startIndices.push(index);
+    return next.promise;
+  };
+  const song = f.getByRole("button", {
+    name: "Continue Selected album from track 2: Closing song",
+  });
+  fireEvent.click(song);
+  assert.equal(song.disabled, true);
+  fireEvent.click(song);
+  assert.deepEqual(f.startIndices, [0, 1]);
+  assert.equal(
+    f.getByRole("button", {
+      name: "Continue Selected album from track 1: Opening song",
+    }).disabled,
+    true,
+  );
+  await act(async () => {
+    next.resolve();
+  });
+  assert.equal(song.disabled, false);
+});
+
+test("a failed track request keeps the existing album visible and shows the error", async () => {
+  const f = setup();
+  await openListeningTracks(f);
+  f.context.runtime.controller.start = async () => {
+    throw Error("The album track list has changed.");
+  };
+  await act(async () => {
+    fireEvent.click(
+      f.getByRole("button", {
+        name: "Continue Selected album from track 2: Closing song",
+      }),
+    );
+  });
+  assert.equal(
+    f.getByRole("alert").textContent,
+    "The album track list has changed.",
+  );
+  assert.ok(f.getByRole("region", { name: "Album tracks" }));
+  assert.equal(f.calls.includes("exit"), false);
+});
+
+test("tracks stay disabled while playback needs attention", async () => {
+  const f = setup();
+  await openListeningTracks(f);
+  await act(async () => {
+    f.publish({ album, status: "error" });
+  });
+  const song = f.getByRole("button", {
+    name: "Continue Selected album from track 2: Closing song",
+  });
+  assert.equal(song.disabled, true);
+  fireEvent.click(song);
+  assert.deepEqual(f.startIndices, [0]);
 });
