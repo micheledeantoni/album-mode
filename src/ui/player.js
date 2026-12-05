@@ -75,7 +75,7 @@ function albumPlaybackView(player, session) {
   };
 }
 
-function AlbumTrackList({ session }) {
+function AlbumTrackList({ session, onPlay, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [current, setCurrent] = React.useState(null);
@@ -99,6 +99,7 @@ function AlbumTrackList({ session }) {
         null,
         `${session.album.tracks?.length ?? 0} tracks · In album order`,
       ),
+      h("p", null, "Choose a track to continue the album from there."),
     ),
     h(
       "ol",
@@ -121,8 +122,18 @@ function AlbumTrackList({ session }) {
             String(index + 1).padStart(2, "0"),
           ),
           h(
-            "span",
-            { className: "album-mode-track-name" },
+            "button",
+            {
+              type: "button",
+              className: "album-mode-track-name album-mode-track-select",
+              disabled:
+                !onPlay ||
+                !!starting ||
+                ["starting", "stopping", "error"].includes(session.status),
+              onClick: () => onPlay(session.album, index),
+              "aria-label": `Continue ${session.album.name} from track ${index + 1}: ${track.name ?? "Untitled track"}`,
+              title: "Continue album from this track",
+            },
             track.name ?? "Untitled track",
           ),
           current === index &&

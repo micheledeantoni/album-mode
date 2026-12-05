@@ -70,14 +70,15 @@ function AlbumMode() {
   React.useEffect(() => {
     if (session?.status === "complete") heading.current?.focus();
   }, [session?.status]);
-  async function playAlbum(album) {
+  async function playAlbum(album, startIndex) {
     if (pending.current) return;
     pending.current = true;
-    setSelectedAlbum(album);
+    // Keep the track list in place when continuing within the same album.
+    if (!Number.isInteger(startIndex)) setSelectedAlbum(album);
     setStarting(album.uri);
     setPlaybackError(null);
     try {
-      await AlbumModeRuntime.controller.start(album);
+      await AlbumModeRuntime.controller.start(album, startIndex ?? 0);
     } catch (error) {
       if (mounted.current) {
         setPlaybackError(AlbumModeCatalog.message(error));
@@ -237,7 +238,7 @@ function AlbumMode() {
               ),
             ),
             ready
-              ? h(AlbumTrackList, { session })
+              ? h(AlbumTrackList, { session, onPlay: playAlbum, starting })
               : h(
                   "p",
                   { role: "status", className: "album-mode-preparing" },

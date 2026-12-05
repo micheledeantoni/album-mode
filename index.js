@@ -734,25 +734,34 @@ function createAlbumSession(player, notify, clock = globalThis) {
       active.lastUri = uri;
       active.lastContext = data?.context?.uri;
     }
-    if (!active.started) {
-      if (uri !== tracks[0].uri || data?.context?.uri !== active.album.uri) {
-        if (Date.now() > active.deadline)
-          void finish(false, "first track acknowledgement timed out");
-        return;
-      }
-      active.started = true;
-      log("first track confirmed");
-    }
     // Use the finite sequence, not artist identity or context URI, as the boundary authority.
     const taggedIndex = /^album-mode:(\d+)$/.exec(data?.item?.uid ?? "");
     let index = taggedIndex ? Number(taggedIndex[1]) : data?.index?.itemIndex;
-    if (!Number.isInteger(index) || tracks[index]?.uri !== uri) {
+    const hasIndex = Number.isInteger(index) && tracks[index]?.uri === uri;
+    if (!hasIndex) {
       index =
         tracks[active.index]?.uri === uri
           ? active.index
           : tracks[active.index + 1]?.uri === uri
             ? active.index + 1
             : -1;
+    }
+    if (!active.started) {
+      const ambiguous =
+        !hasIndex && tracks.filter((track) => track.uri === uri).length > 1;
+      if (
+        index !== active.index ||
+        (active.previousPlaybackId &&
+          active.previousPlaybackId === data?.playbackId) ||
+        ambiguous ||
+        data?.context?.uri !== active.album.uri
+      ) {
+        if (Date.now() > active.deadline)
+          void finish(false, "selected track acknowledgement timed out");
+        return;
+      }
+      active.started = true;
+      log("starting track confirmed", { startIndex: active.index });
     }
     const playbackChanged =
       active.playbackId &&
@@ -864,8 +873,10 @@ function createAlbumSession(player, notify, clock = globalThis) {
       Math.max(10, duration - progress),
     );
   }
-  async function start(album) {
+  async function start(album, startIndex = 0) {
     if (busy || disposed) return;
+    if (!Number.isInteger(startIndex) || startIndex < 0)
+      throw Error("Choose an available track from this album.");
     if (["stopping", "error"].includes(session?.status))
       throw Error(
         "Stop playback or leave Album Mode before starting another session.",
@@ -889,6 +900,13 @@ function createAlbumSession(player, notify, clock = globalThis) {
       if (disposed || generation !== operation) return;
       await restoreTask;
       if (disposed || generation !== operation) return;
+      if (startIndex >= details.tracks.length)
+        throw Error("Choose an available track from this album.");
+      const requestedTrack = album.tracks?.[startIndex]?.uri;
+      if (requestedTrack && requestedTrack !== details.tracks[startIndex].uri)
+        throw Error(
+          "The album track list has changed. Reopen the album and try again.",
+        );
       // Do not delete/rebuild the listener's queue: preserving entries and UIDs is safer than lossy restoration.
       if (readQueue().queued.length)
         throw Error(
@@ -902,7 +920,7 @@ function createAlbumSession(player, notify, clock = globalThis) {
       session = {
         album: details,
         status: "starting",
-        index: 0,
+        index: startIndex,
         started: false,
         deadline: Date.now() + 10000,
       };
@@ -948,14 +966,17 @@ function createAlbumSession(player, notify, clock = globalThis) {
       log("native playback preparation", {
         contextMetadata: context.metadata,
         trackCount: details.tracks.length,
+        startIndex,
+        startTrackUri: details.tracks[startIndex].uri,
         finalTrackUri: details.tracks.at(-1).uri,
       });
+      session.previousPlaybackId = state()?.playbackId;
       playAttempted = true;
       await native.play(
         context,
         { featureIdentifier: "album_mode" },
         {
-          skipTo: { index: 0 },
+          skipTo: { index: startIndex },
           seekTo: 0,
           shuffle: false,
           repeat: 0,
@@ -1207,7 +1228,7 @@ function albumPlaybackView(player, session) {
   };
 }
 
-function AlbumTrackList({ session }) {
+function AlbumTrackList({ session, onPlay, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [current, setCurrent] = React.useState(null);
@@ -1231,6 +1252,7 @@ function AlbumTrackList({ session }) {
         null,
         `${session.album.tracks?.length ?? 0} tracks · In album order`,
       ),
+      h("p", null, "Choose a track to continue the album from there."),
     ),
     h(
       "ol",
@@ -1253,8 +1275,18 @@ function AlbumTrackList({ session }) {
             String(index + 1).padStart(2, "0"),
           ),
           h(
-            "span",
-            { className: "album-mode-track-name" },
+            "button",
+            {
+              type: "button",
+              className: "album-mode-track-name album-mode-track-select",
+              disabled:
+                !onPlay ||
+                !!starting ||
+                ["starting", "stopping", "error"].includes(session.status),
+              onClick: () => onPlay(session.album, index),
+              "aria-label": `Continue ${session.album.name} from track ${index + 1}: ${track.name ?? "Untitled track"}`,
+              title: "Continue album from this track",
+            },
             track.name ?? "Untitled track",
           ),
           current === index &&
@@ -1817,14 +1849,15 @@ function AlbumMode() {
   React.useEffect(() => {
     if (session?.status === "complete") heading.current?.focus();
   }, [session?.status]);
-  async function playAlbum(album) {
+  async function playAlbum(album, startIndex) {
     if (pending.current) return;
     pending.current = true;
-    setSelectedAlbum(album);
+    // Keep the track list in place when continuing within the same album.
+    if (!Number.isInteger(startIndex)) setSelectedAlbum(album);
     setStarting(album.uri);
     setPlaybackError(null);
     try {
-      await AlbumModeRuntime.controller.start(album);
+      await AlbumModeRuntime.controller.start(album, startIndex ?? 0);
     } catch (error) {
       if (mounted.current) {
         setPlaybackError(AlbumModeCatalog.message(error));
@@ -1984,7 +2017,7 @@ function AlbumMode() {
               ),
             ),
             ready
-              ? h(AlbumTrackList, { session })
+              ? h(AlbumTrackList, { session, onPlay: playAlbum, starting })
               : h(
                   "p",
                   { role: "status", className: "album-mode-preparing" },
