@@ -7,6 +7,7 @@ Find an artist, choose a record, and settle into its track list. The listening s
 ## What it does
 
 - A home with recently listened albums, personal suggestions and adjacent discoveries.
+- A Change picker in Further afield to choose the album behind its recommendations without changing playback.
 - Artist search with full-length albums in release order, including their years.
 - A dedicated listening screen as soon as you select an album.
 - Ordered tracks, current-song highlighting, play/pause, volume and album progress.
@@ -116,7 +117,9 @@ xdg-open "spotify:app:album-mode"
 Start-Process "spotify:app:album-mode"
 ```
 
-Choose an artist, select an album, and playback starts from its first track. **Back to albums** ends the listening session and restores the native settings changed for that session. Exit Album Mode returns to Spotify. Pause and volume remain available in the bottom bar.
+Choose an artist, select an album, and playback starts from its first track. **Back to albums** lets you browse without ending the listening session or changing playback. Use **Now listening · [album title]** on Home to return to the current album without restarting it, including while paused. After the album ends, this button becomes **View album**. Exit Album Mode returns to Spotify and restores the native settings changed for the session. Pause and volume remain available in the bottom bar.
+
+In **Further afield**, the **Based on** row identifies the recommendation basis. **Change** opens choices from the listening session, Recently played and Selected for you. Choosing a basis updates only that column and stays selected while you browse within Album Mode. The initial basis is the first recent album, falling back to the first Spotify suggestion or the listening-session album. Recommendations still use the chosen album's first track; this does not add a different recommendation algorithm or an automatic follow mode.
 
 ## Where the installer writes
 

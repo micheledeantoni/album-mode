@@ -1507,8 +1507,237 @@ function AlbumRecommendations({ album, onPlay, starting }) {
   );
 }
 
+// Source: src/ui/album-basis-picker.js
+function AlbumBasisPicker({
+  basis,
+  recent = [],
+  suggested = [],
+  currentAlbum,
+  currentAlbumLabel = "Now listening",
+  active = true,
+  onChoose,
+}) {
+  const React = Spicetify.React,
+    h = React.createElement;
+  const [open, setOpen] = React.useState(false);
+  const [position, setPosition] = React.useState({ above: false, height: 440 });
+  const root = React.useRef(null),
+    trigger = React.useRef(null),
+    dialog = React.useRef(null);
+  const id = React.useId();
+  const seen = new Set();
+  const groups = [
+    [currentAlbumLabel, currentAlbum ? [currentAlbum] : []],
+    ["Recently played", recent],
+    ["Selected for you", suggested],
+  ]
+    .map(([label, albums]) => ({
+      label,
+      albums: albums.filter(
+        (album) => album?.uri && !seen.has(album.uri) && seen.add(album.uri),
+      ),
+    }))
+    .filter((group) => group.albums.length);
+  const artists = (album) =>
+    AlbumModeCatalog.artists(album)
+      .map((artist) => artist.profile?.name)
+      .filter(Boolean)
+      .join(", ") || "Unknown artist";
+  function close(restoreFocus = true) {
+    setOpen(false);
+    if (restoreFocus) trigger.current?.focus({ preventScroll: true });
+  }
+  React.useEffect(() => {
+    if (!active) setOpen(false);
+  }, [active]);
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    function place() {
+      const row = root.current?.getBoundingClientRect();
+      if (!row) return;
+      const viewport = root.current
+        .closest(".album-mode")
+        ?.getBoundingClientRect();
+      const top = viewport?.height ? Math.max(0, viewport.top) : 0;
+      const bottom = viewport?.height
+        ? Math.min(window.innerHeight, viewport.bottom)
+        : window.innerHeight;
+      const below = bottom - row.bottom - 12,
+        above = row.top - top - 12;
+      const next = {
+        above: below < 240 && above > below,
+        height: Math.max(
+          120,
+          Math.min(440, below < 240 && above > below ? above : below),
+        ),
+      };
+      setPosition((previous) =>
+        previous.above === next.above && previous.height === next.height
+          ? previous
+          : next,
+      );
+      return next;
+    }
+    const placement = place();
+    const selected =
+      dialog.current?.querySelector('[aria-pressed="true"]') ??
+      dialog.current?.querySelector(".album-mode-basis-option") ??
+      dialog.current?.querySelector("button");
+    selected?.focus({ preventScroll: true });
+    if (dialog.current && selected)
+      dialog.current.scrollTop = Math.max(
+        0,
+        selected.offsetTop - (placement?.height ?? 440) / 2,
+      );
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    const outside = (event) => {
+      if (!root.current?.contains(event.target)) close(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+  function cover(album) {
+    return album?.coverArt?.sources?.[0]?.url
+      ? h("img", { src: album.coverArt.sources[0].url, alt: "" })
+      : h("span", {
+          className: "album-mode-basis-no-cover",
+          "aria-hidden": true,
+        });
+  }
+  return h(
+    "div",
+    { ref: root, className: "album-mode-basis" },
+    h(
+      "div",
+      { className: "album-mode-basis-source" },
+      h("span", { className: "album-mode-basis-label" }, "Based on"),
+      basis && cover(basis),
+      h(
+        "div",
+        { className: "album-mode-basis-info" },
+        h("strong", null, basis?.name ?? "Choose an album"),
+        basis && h("span", null, artists(basis)),
+      ),
+      h(
+        "button",
+        {
+          ref: trigger,
+          type: "button",
+          className: "album-mode-action",
+          disabled: !groups.length,
+          "aria-label": "Change recommendation basis",
+          "aria-haspopup": "dialog",
+          "aria-expanded": open,
+          "aria-controls": id,
+          onClick: () => setOpen((value) => !value),
+        },
+        "Change",
+      ),
+    ),
+    open &&
+      active &&
+      h(
+        "div",
+        {
+          ref: dialog,
+          id,
+          role: "dialog",
+          "aria-labelledby": `${id}-title`,
+          className: `album-mode-basis-dialog${position.above ? " is-above" : ""}`,
+          style: { maxHeight: `${position.height}px` },
+          onKeyDown: (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              close();
+            }
+          },
+        },
+        h(
+          "div",
+          { className: "album-mode-basis-heading" },
+          h("h3", { id: `${id}-title` }, "Choose a basis"),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "album-mode-basis-close",
+              "aria-label": "Close basis picker",
+              onClick: () => close(),
+            },
+            "×",
+          ),
+        ),
+        groups.map((group) =>
+          h(
+            "section",
+            { key: group.label, "aria-label": group.label },
+            h("h4", null, group.label),
+            h(
+              "ul",
+              null,
+              group.albums.map((album) =>
+                h(
+                  "li",
+                  { key: album.uri },
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "album-mode-basis-option",
+                      "aria-label": `Use ${album.name} by ${artists(album)} as recommendation basis`,
+                      "aria-pressed": album.uri === basis?.uri,
+                      onClick: () => {
+                        onChoose(album);
+                        close();
+                      },
+                    },
+                    cover(album),
+                    h(
+                      "span",
+                      { className: "album-mode-basis-info" },
+                      h("strong", null, album.name),
+                      h("span", null, artists(album)),
+                    ),
+                    album.uri === basis?.uri &&
+                      h(
+                        "span",
+                        {
+                          className: "album-mode-basis-check",
+                          "aria-hidden": true,
+                        },
+                        "✓",
+                      ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        h(
+          "p",
+          { className: "album-mode-basis-footer" },
+          "Updates recommendations only.",
+        ),
+      ),
+  );
+}
+
 // Source: src/ui/home.js
-function AlbumHome({ onPlay, starting }) {
+function AlbumHome({
+  onPlay,
+  starting,
+  currentAlbum,
+  currentAlbumLabel,
+  active = true,
+}) {
   const React = Spicetify.React,
     h = React.createElement;
   const [recent, setRecent] = React.useState(null),
@@ -1518,6 +1747,8 @@ function AlbumHome({ onPlay, starting }) {
   const [artist, setArtist] = React.useState(null),
     [matches, setMatches] = React.useState(null);
   const [discography, setDiscography] = React.useState(null);
+  const [basis, setBasis] = React.useState(null),
+    [exploreReload, setExploreReload] = React.useState(0);
   React.useEffect(() => {
     let active = true;
     const result = (task) =>
@@ -1528,21 +1759,34 @@ function AlbumHome({ onPlay, starting }) {
     const home = result(AlbumModeCatalog.homeAlbums());
     history.then((value) => active && setRecent(value));
     home.then((value) => active && setSuggested(value));
-    Promise.all([history, home]).then(async ([r, s]) => {
-      const seed = r.items?.[0] ?? s.items?.[0];
-      if (!seed) {
-        if (active) setExplore({ items: [] });
-        return;
-      }
-      const discovery = await result(
-        AlbumModeCatalog.album(seed.uri).then(AlbumModeCatalog.similar),
-      );
-      if (active) setExplore({ ...discovery, seed: seed.name });
-    });
     return () => {
       active = false;
     };
   }, []);
+  React.useEffect(() => {
+    if (basis || !recent || !suggested) return;
+    const first = recent.items?.[0] ?? suggested.items?.[0] ?? currentAlbum;
+    if (first) setBasis(first);
+  }, [basis, recent, suggested, currentAlbum]);
+  React.useEffect(() => {
+    if (!basis) return;
+    let active = true;
+    setExplore(null);
+    AlbumModeCatalog.album(basis.uri)
+      .then((album) => (active ? AlbumModeCatalog.similar(album) : null))
+      .then((items) => active && setExplore({ items, uri: basis.uri }))
+      .catch(
+        (error) =>
+          active &&
+          setExplore({
+            error: AlbumModeCatalog.message(error),
+            uri: basis.uri,
+          }),
+      );
+    return () => {
+      active = false;
+    };
+  }, [basis?.uri, exploreReload]);
   React.useEffect(() => {
     let active = true;
     setMatches(null);
@@ -1575,7 +1819,14 @@ function AlbumHome({ onPlay, starting }) {
       active = false;
     };
   }, [artist]);
-  function section(id, title, description, result, excluded = new Set()) {
+  function section(
+    id,
+    title,
+    description,
+    result,
+    excluded = new Set(),
+    control = null,
+  ) {
     const items =
       result?.items
         ?.filter((a) => !excluded.has(a.uri))
@@ -1603,10 +1854,25 @@ function AlbumHome({ onPlay, starting }) {
         h("h2", { id }, title),
         h("p", null, description),
       ),
+      control,
       !result
         ? h("p", { role: "status" }, "Finding albums…")
         : result.error
-          ? h("p", { role: "status" }, result.error)
+          ? h(
+              React.Fragment,
+              null,
+              h("p", { role: "status" }, result.error),
+              id === "explore-albums" &&
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "album-mode-action",
+                    onClick: () => setExploreReload((value) => value + 1),
+                  },
+                  "Retry recommendations",
+                ),
+            )
           : !items.length
             ? h("p", null, "No albums available here yet.")
             : null,
@@ -1626,8 +1892,16 @@ function AlbumHome({ onPlay, starting }) {
   };
   const seen = new Set([
     ...recentUris,
+    basis?.uri,
     ...(suggestions?.items ?? []).map((a) => a.uri),
   ]);
+  const exploration = basis
+    ? explore?.uri === basis.uri
+      ? explore
+      : null
+    : recent && suggested
+      ? { items: [] }
+      : null;
   const searching = query.trim().length > 0;
   return h(
     React.Fragment,
@@ -1734,11 +2008,18 @@ function AlbumHome({ onPlay, starting }) {
             section(
               "explore-albums",
               "Further afield",
-              explore?.seed
-                ? `Related to ${explore.seed}, by other artists.`
-                : "Follow an album into other artists' work.",
-              explore,
+              "Explore albums by other artists.",
+              exploration,
               seen,
+              h(AlbumBasisPicker, {
+                basis,
+                recent: recent?.items?.slice(0, 6),
+                suggested: suggestions?.items,
+                currentAlbum,
+                currentAlbumLabel,
+                active,
+                onChoose: setBasis,
+              }),
             ),
           ),
   );
@@ -1752,6 +2033,10 @@ function AlbumMode() {
   const [starting, setStarting] = React.useState(null),
     [session, setSession] = React.useState(null);
   const [selectedAlbum, setSelectedAlbum] = React.useState(null);
+  const [view, setView] = React.useState("listening");
+  const scrollPositions = React.useRef({ home: 0, listening: 0 }),
+    previousAlbum = React.useRef(null),
+    nowListening = React.useRef(null);
   const mainView = React.useRef(null),
     focusHeading = React.useRef(null);
   const pending = React.useRef(false),
@@ -1815,11 +2100,13 @@ function AlbumMode() {
     };
   }, []);
   React.useEffect(() => {
-    if (session?.status === "complete") heading.current?.focus();
-  }, [session?.status]);
+    if (session?.status === "complete" && view === "listening")
+      heading.current?.focus({ preventScroll: true });
+  }, [session?.status, view]);
   async function playAlbum(album) {
     if (pending.current) return;
     pending.current = true;
+    navigate("listening");
     setSelectedAlbum(album);
     setStarting(album.uri);
     setPlaybackError(null);
@@ -1842,10 +2129,23 @@ function AlbumMode() {
   const complete = session?.status === "complete" && !selectedAlbum;
   const album = selectedAlbum ?? session?.album;
   const ready = !!session && session.album.uri === album?.uri && !selectedAlbum;
+  const listening = !!album && view === "listening";
+  function navigate(nextView) {
+    scrollPositions.current[listening ? "listening" : "home"] =
+      mainView.current?.scrollTop ?? 0;
+    setView(nextView);
+  }
   React.useLayoutEffect(() => {
-    mainView.current?.scrollTo?.({ top: 0, behavior: "instant" });
-    if (album) focusHeading.current?.focus({ preventScroll: true });
-  }, [album?.uri, !!album]);
+    if (previousAlbum.current !== album?.uri) {
+      scrollPositions.current.listening = 0;
+      previousAlbum.current = album?.uri;
+    }
+    if (mainView.current)
+      mainView.current.scrollTop =
+        scrollPositions.current[listening ? "listening" : "home"];
+    if (listening) focusHeading.current?.focus({ preventScroll: true });
+    else nowListening.current?.focus({ preventScroll: true });
+  }, [album?.uri, listening]);
   const content = h(
     "div",
     { className: "album-mode-frame" },
@@ -1855,21 +2155,41 @@ function AlbumMode() {
       { className: "album-mode-header" },
       h("h1", null, "Album Mode"),
       h(
-        "button",
+        "nav",
         {
-          ref: exitButton,
-          type: "button",
-          className: "album-mode-exit",
-          onClick: exitImmersion,
+          className: "album-mode-header-actions",
+          "aria-label": "Album Mode navigation",
         },
-        "Exit Album Mode",
+        session &&
+          !listening &&
+          h(
+            "button",
+            {
+              ref: nowListening,
+              type: "button",
+              className: "album-mode-action",
+              disabled: !!starting,
+              onClick: () => navigate("listening"),
+            },
+            `${complete ? "View album" : "Now listening"} · ${session.album.name}`,
+          ),
+        h(
+          "button",
+          {
+            ref: exitButton,
+            type: "button",
+            className: "album-mode-exit",
+            onClick: exitImmersion,
+          },
+          "Exit Album Mode",
+        ),
       ),
     ),
     h(
       "main",
       {
         ref: mainView,
-        className: `album-mode${album ? " album-mode-focused" : ""}`,
+        className: `album-mode${listening ? " album-mode-focused" : ""}`,
         tabIndex: -1,
       },
       layoutUnavailable &&
@@ -1882,7 +2202,7 @@ function AlbumMode() {
       album &&
         h(
           "div",
-          { className: "album-mode-listening-layout" },
+          { className: "album-mode-listening-layout", hidden: !listening },
           h(
             "div",
             { className: "album-mode-listening-main" },
@@ -1898,7 +2218,7 @@ function AlbumMode() {
                   type: "button",
                   className: "album-mode-action",
                   disabled: !!starting,
-                  onClick: () => AlbumModeRuntime.controller.exit(),
+                  onClick: () => navigate("home"),
                 },
                 "← Back to albums",
               ),
@@ -1971,16 +2291,6 @@ function AlbumMode() {
                     },
                     "Stop playback",
                   ),
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "album-mode-action",
-                    disabled: !!starting,
-                    onClick: () => AlbumModeRuntime.controller.exit(),
-                  },
-                  complete ? "Back to albums" : "End listening session",
-                ),
               ),
             ),
             ready
@@ -2010,8 +2320,14 @@ function AlbumMode() {
         ),
       h(
         "div",
-        { hidden: !!album },
-        h(AlbumHome, { onPlay: playAlbum, starting }),
+        { hidden: listening },
+        h(AlbumHome, {
+          onPlay: playAlbum,
+          starting,
+          currentAlbum: session?.album,
+          currentAlbumLabel: complete ? "Last listened" : "Now listening",
+          active: !listening,
+        }),
       ),
       h(
         "p",

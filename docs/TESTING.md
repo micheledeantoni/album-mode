@@ -33,7 +33,7 @@ The published Mac Apple Silicon 0.3.0 DMG has additionally been checksum-checked
 3. Search for an artist, choose a result, and check only albums appear, ordered by release date with known years. Check a reissue and an album with missing date metadata.
 4. Scroll down, select an album, and check the focused screen starts at its top immediately. Check its tracks and currently playing song title against Spotify.
 5. Check same-artist and similar-album suggestions load independently. Selecting either starts that album explicitly from its first track. Check narrow-window layout.
-6. Check play/pause, volume and Back to albums. Confirm native autoplay/crossfade/Automix/shuffle/repeat settings return to their prior values on explicit exit.
+6. Check play/pause and volume. Use Back to albums and Now listening to move between discovery and the listening screen: playback must continue without restarting, paused playback must stay paused, and each view must retain its scroll position and discovery search. Let a track change while browsing, then return and confirm the current track is correct. Start a different album and check Now listening follows that album. After completion, View album must reopen the finished album without playing it. Confirm native autoplay/crossfade/Automix/shuffle/repeat settings stay protected while browsing and return to their prior values on Exit Album Mode.
 7. Complete the separate natural-end protocol in DEVELOPMENT-HISTORY.md. Let the final track play naturally; capture diagnostics before exiting. Any audible following-track fragment is a failure even if it is quickly paused. Do not equate seeking near the end with natural-end verification.
 8. Check updating, reapplying after a Spotify update, and removal. Repeat Connect/remote-device tests separately; local playback does not establish remote support.
 
@@ -56,3 +56,7 @@ python scripts/smoke-macos.py darwin-arm64
 Use `darwin-amd64` on Intel. To test an already published package, pass `--package /absolute/path/to/package.dmg`. On a local Mac which already has Spicetify, `--allow-existing-cli` records that the app reused the installed CLI; it must not be used by clean-environment CI. The script runs the shipped CLI separately in both cases. It uses Launch Services, matching normal `.app` launching, rather than invoking `Contents/MacOS` directly. No real Spotify patch, playback, login or removal is performed.
 
 This check does not exercise browser quarantine/Gatekeeper approval, App Management permission grants, or a full install/remove cycle against the owner's Spotify. These remain explicit manual checks.
+
+## Further afield basis picker
+
+Check the initial recent/suggested-album fallback, Change groups, artwork, artist labels and the selected check. Select another basis while playing and paused: only Further afield should refresh, with no start/pause/seek or queue/settings changes. Return from the listening screen and artist search; the basis must remain selected. Test slow overlapping responses, failed loads and Retry, no choices, duplicate choices and a late-arriving default after a manual selection. Check Escape closes only the picker, outside clicks dismiss it, focus returns to Change after choosing, and the popup fits above/below the row and scrolls on short/narrow windows.

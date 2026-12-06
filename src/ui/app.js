@@ -5,6 +5,10 @@ function AlbumMode() {
   const [starting, setStarting] = React.useState(null),
     [session, setSession] = React.useState(null);
   const [selectedAlbum, setSelectedAlbum] = React.useState(null);
+  const [view, setView] = React.useState("listening");
+  const scrollPositions = React.useRef({ home: 0, listening: 0 }),
+    previousAlbum = React.useRef(null),
+    nowListening = React.useRef(null);
   const mainView = React.useRef(null),
     focusHeading = React.useRef(null);
   const pending = React.useRef(false),
@@ -68,11 +72,13 @@ function AlbumMode() {
     };
   }, []);
   React.useEffect(() => {
-    if (session?.status === "complete") heading.current?.focus();
-  }, [session?.status]);
+    if (session?.status === "complete" && view === "listening")
+      heading.current?.focus({ preventScroll: true });
+  }, [session?.status, view]);
   async function playAlbum(album) {
     if (pending.current) return;
     pending.current = true;
+    navigate("listening");
     setSelectedAlbum(album);
     setStarting(album.uri);
     setPlaybackError(null);
@@ -95,10 +101,23 @@ function AlbumMode() {
   const complete = session?.status === "complete" && !selectedAlbum;
   const album = selectedAlbum ?? session?.album;
   const ready = !!session && session.album.uri === album?.uri && !selectedAlbum;
+  const listening = !!album && view === "listening";
+  function navigate(nextView) {
+    scrollPositions.current[listening ? "listening" : "home"] =
+      mainView.current?.scrollTop ?? 0;
+    setView(nextView);
+  }
   React.useLayoutEffect(() => {
-    mainView.current?.scrollTo?.({ top: 0, behavior: "instant" });
-    if (album) focusHeading.current?.focus({ preventScroll: true });
-  }, [album?.uri, !!album]);
+    if (previousAlbum.current !== album?.uri) {
+      scrollPositions.current.listening = 0;
+      previousAlbum.current = album?.uri;
+    }
+    if (mainView.current)
+      mainView.current.scrollTop =
+        scrollPositions.current[listening ? "listening" : "home"];
+    if (listening) focusHeading.current?.focus({ preventScroll: true });
+    else nowListening.current?.focus({ preventScroll: true });
+  }, [album?.uri, listening]);
   const content = h(
     "div",
     { className: "album-mode-frame" },
@@ -108,21 +127,41 @@ function AlbumMode() {
       { className: "album-mode-header" },
       h("h1", null, "Album Mode"),
       h(
-        "button",
+        "nav",
         {
-          ref: exitButton,
-          type: "button",
-          className: "album-mode-exit",
-          onClick: exitImmersion,
+          className: "album-mode-header-actions",
+          "aria-label": "Album Mode navigation",
         },
-        "Exit Album Mode",
+        session &&
+          !listening &&
+          h(
+            "button",
+            {
+              ref: nowListening,
+              type: "button",
+              className: "album-mode-action",
+              disabled: !!starting,
+              onClick: () => navigate("listening"),
+            },
+            `${complete ? "View album" : "Now listening"} · ${session.album.name}`,
+          ),
+        h(
+          "button",
+          {
+            ref: exitButton,
+            type: "button",
+            className: "album-mode-exit",
+            onClick: exitImmersion,
+          },
+          "Exit Album Mode",
+        ),
       ),
     ),
     h(
       "main",
       {
         ref: mainView,
-        className: `album-mode${album ? " album-mode-focused" : ""}`,
+        className: `album-mode${listening ? " album-mode-focused" : ""}`,
         tabIndex: -1,
       },
       layoutUnavailable &&
@@ -135,7 +174,7 @@ function AlbumMode() {
       album &&
         h(
           "div",
-          { className: "album-mode-listening-layout" },
+          { className: "album-mode-listening-layout", hidden: !listening },
           h(
             "div",
             { className: "album-mode-listening-main" },
@@ -151,7 +190,7 @@ function AlbumMode() {
                   type: "button",
                   className: "album-mode-action",
                   disabled: !!starting,
-                  onClick: () => AlbumModeRuntime.controller.exit(),
+                  onClick: () => navigate("home"),
                 },
                 "← Back to albums",
               ),
@@ -224,16 +263,6 @@ function AlbumMode() {
                     },
                     "Stop playback",
                   ),
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "album-mode-action",
-                    disabled: !!starting,
-                    onClick: () => AlbumModeRuntime.controller.exit(),
-                  },
-                  complete ? "Back to albums" : "End listening session",
-                ),
               ),
             ),
             ready
@@ -263,8 +292,14 @@ function AlbumMode() {
         ),
       h(
         "div",
-        { hidden: !!album },
-        h(AlbumHome, { onPlay: playAlbum, starting }),
+        { hidden: listening },
+        h(AlbumHome, {
+          onPlay: playAlbum,
+          starting,
+          currentAlbum: session?.album,
+          currentAlbumLabel: complete ? "Last listened" : "Now listening",
+          active: !listening,
+        }),
       ),
       h(
         "p",

@@ -1,4 +1,10 @@
-function AlbumHome({ onPlay, starting }) {
+function AlbumHome({
+  onPlay,
+  starting,
+  currentAlbum,
+  currentAlbumLabel,
+  active = true,
+}) {
   const React = Spicetify.React,
     h = React.createElement;
   const [recent, setRecent] = React.useState(null),
@@ -8,6 +14,8 @@ function AlbumHome({ onPlay, starting }) {
   const [artist, setArtist] = React.useState(null),
     [matches, setMatches] = React.useState(null);
   const [discography, setDiscography] = React.useState(null);
+  const [basis, setBasis] = React.useState(null),
+    [exploreReload, setExploreReload] = React.useState(0);
   React.useEffect(() => {
     let active = true;
     const result = (task) =>
@@ -18,21 +26,34 @@ function AlbumHome({ onPlay, starting }) {
     const home = result(AlbumModeCatalog.homeAlbums());
     history.then((value) => active && setRecent(value));
     home.then((value) => active && setSuggested(value));
-    Promise.all([history, home]).then(async ([r, s]) => {
-      const seed = r.items?.[0] ?? s.items?.[0];
-      if (!seed) {
-        if (active) setExplore({ items: [] });
-        return;
-      }
-      const discovery = await result(
-        AlbumModeCatalog.album(seed.uri).then(AlbumModeCatalog.similar),
-      );
-      if (active) setExplore({ ...discovery, seed: seed.name });
-    });
     return () => {
       active = false;
     };
   }, []);
+  React.useEffect(() => {
+    if (basis || !recent || !suggested) return;
+    const first = recent.items?.[0] ?? suggested.items?.[0] ?? currentAlbum;
+    if (first) setBasis(first);
+  }, [basis, recent, suggested, currentAlbum]);
+  React.useEffect(() => {
+    if (!basis) return;
+    let active = true;
+    setExplore(null);
+    AlbumModeCatalog.album(basis.uri)
+      .then((album) => (active ? AlbumModeCatalog.similar(album) : null))
+      .then((items) => active && setExplore({ items, uri: basis.uri }))
+      .catch(
+        (error) =>
+          active &&
+          setExplore({
+            error: AlbumModeCatalog.message(error),
+            uri: basis.uri,
+          }),
+      );
+    return () => {
+      active = false;
+    };
+  }, [basis?.uri, exploreReload]);
   React.useEffect(() => {
     let active = true;
     setMatches(null);
@@ -65,7 +86,14 @@ function AlbumHome({ onPlay, starting }) {
       active = false;
     };
   }, [artist]);
-  function section(id, title, description, result, excluded = new Set()) {
+  function section(
+    id,
+    title,
+    description,
+    result,
+    excluded = new Set(),
+    control = null,
+  ) {
     const items =
       result?.items
         ?.filter((a) => !excluded.has(a.uri))
@@ -93,10 +121,25 @@ function AlbumHome({ onPlay, starting }) {
         h("h2", { id }, title),
         h("p", null, description),
       ),
+      control,
       !result
         ? h("p", { role: "status" }, "Finding albums…")
         : result.error
-          ? h("p", { role: "status" }, result.error)
+          ? h(
+              React.Fragment,
+              null,
+              h("p", { role: "status" }, result.error),
+              id === "explore-albums" &&
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "album-mode-action",
+                    onClick: () => setExploreReload((value) => value + 1),
+                  },
+                  "Retry recommendations",
+                ),
+            )
           : !items.length
             ? h("p", null, "No albums available here yet.")
             : null,
@@ -116,8 +159,16 @@ function AlbumHome({ onPlay, starting }) {
   };
   const seen = new Set([
     ...recentUris,
+    basis?.uri,
     ...(suggestions?.items ?? []).map((a) => a.uri),
   ]);
+  const exploration = basis
+    ? explore?.uri === basis.uri
+      ? explore
+      : null
+    : recent && suggested
+      ? { items: [] }
+      : null;
   const searching = query.trim().length > 0;
   return h(
     React.Fragment,
@@ -224,11 +275,18 @@ function AlbumHome({ onPlay, starting }) {
             section(
               "explore-albums",
               "Further afield",
-              explore?.seed
-                ? `Related to ${explore.seed}, by other artists.`
-                : "Follow an album into other artists' work.",
-              explore,
+              "Explore albums by other artists.",
+              exploration,
               seen,
+              h(AlbumBasisPicker, {
+                basis,
+                recent: recent?.items?.slice(0, 6),
+                suggested: suggestions?.items,
+                currentAlbum,
+                currentAlbumLabel,
+                active,
+                onChoose: setBasis,
+              }),
             ),
           ),
   );
