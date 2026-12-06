@@ -7,6 +7,7 @@ function AlbumMode() {
   const [openedAlbum, setOpenedAlbum] = React.useState(null),
     [details, setDetails] = React.useState(null),
     [detailsReload, setDetailsReload] = React.useState(0);
+  const [autoStart, setAutoStart] = React.useState(false);
   const [view, setView] = React.useState("listening");
   const scrollPositions = React.useRef({ home: 0, listening: 0 }),
     previousAlbum = React.useRef(null),
@@ -30,6 +31,7 @@ function AlbumMode() {
     setImmersive(false);
     setView("home");
     setOpenedAlbum(null);
+    setAutoStart(false);
     if (pending.current) exitRequested.current = true;
     else if (sessionRef.current) void AlbumModeRuntime.controller.exit();
     try {
@@ -116,14 +118,60 @@ function AlbumMode() {
 
   function navigate(nextView) {
     scrollPositions.current[viewKey] = mainView.current?.scrollTop ?? 0;
+    setAutoStart(false);
     setView(nextView);
   }
   function openAlbum(album) {
     if (pending.current) return;
     scrollPositions.current[viewKey] = mainView.current?.scrollTop ?? 0;
+    setAutoStart(playerIsIdle());
     setOpenedAlbum(album);
     setView("details");
   }
+  function playerIsIdle() {
+    try {
+      return (
+        Spicetify.Player?.isPlaying?.() === false &&
+        !Spicetify.Player.data?.isBuffering
+      );
+    } catch (_) {
+      // Unknown player state should leave playback alone.
+      return false;
+    }
+  }
+  async function resumeAlbum() {
+    if (pending.current) return;
+    pending.current = true;
+    setStarting(openedAlbum.uri);
+    setPlaybackError(null);
+    try {
+      const player = Spicetify.Player;
+      await (player.origin?.resume ? player.origin.resume() : player.play());
+      if (mounted.current && !exitRequested.current) navigate("listening");
+    } catch (error) {
+      if (mounted.current) setPlaybackError(AlbumModeCatalog.message(error));
+    } finally {
+      pending.current = false;
+      if (exitRequested.current) void AlbumModeRuntime.controller.exit();
+      if (mounted.current) setStarting(null);
+    }
+  }
+  React.useEffect(() => {
+    if (!autoStart || !inspecting || !detailResult) return;
+    // Consume this opening once; a later pause, completion or Retry must not trigger music.
+    setAutoStart(false);
+    if (!albumAvailableForPlayback(detailResult.album) || !playerIsIdle())
+      return;
+    const current = sessionRef.current;
+    if (["starting", "stopping", "error"].includes(current?.status)) return;
+    if (
+      current?.status === "listening" &&
+      current.album.uri === openedAlbum.uri &&
+      albumPlaybackView(Spicetify.Player, current).index !== null
+    )
+      void resumeAlbum();
+    else void playAlbum(detailResult.album);
+  }, [autoStart, inspecting, detailResult, openedAlbum]);
   async function playAlbum(album) {
     if (pending.current) return;
     pending.current = true;

@@ -1,3 +1,12 @@
+function albumAvailableForPlayback(album) {
+  return (
+    !!album?.tracks?.length &&
+    album.playability?.playable !== false &&
+    album.tracks.every(
+      (track) => !!track.uri && track.playability?.playable !== false,
+    )
+  );
+}
 function AlbumRecordView({
   album,
   session,
@@ -24,12 +33,7 @@ function AlbumRecordView({
     : session;
   const currentAlbum =
     matches && !["complete", "interrupted"].includes(session.status);
-  const unavailable =
-    !album.tracks?.length ||
-    album.playability?.playable === false ||
-    album.tracks.some(
-      (track) => !track.uri || track.playability?.playable === false,
-    );
+  const unavailable = !albumAvailableForPlayback(album);
   const status = starting
     ? "Starting album…"
     : inspecting

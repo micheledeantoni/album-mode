@@ -54,7 +54,7 @@ function deferred() {
   });
   return { promise, resolve, reject };
 }
-function setup() {
+function setup({ initiallyPlaying = true } = {}) {
   const start = deferred();
   const listeners = new Set(),
     playerListeners = new Map(),
@@ -63,10 +63,15 @@ function setup() {
     searches = [];
   const records = new Map([[album.uri, album]]);
   let subscriber,
-    playing = false,
+    playing = initiallyPlaying,
     position = 0;
   const player = {
-    data: null,
+    data: initiallyPlaying
+      ? {
+          item: { uri: "spotify:track:background", name: "Background song" },
+          context: { uri: "spotify:album:background" },
+        }
+      : null,
     isPlaying: () => playing,
     getProgress: () => position,
     getDuration: () => 180000,
@@ -527,20 +532,19 @@ test("inspecting another record leaves the playing album and position unchanged"
   assert.deepEqual(f.calls, [album.uri]);
 });
 
-test("opening and leaving details keeps a paused album paused", async () => {
+test("opening another album while paused starts it automatically", async () => {
   const f = setup();
   enableOtherRecords(f);
   await beginListening(f, { paused: true, progress: 91000 });
+  f.context.runtime.controller.start = async (selected) => {
+    f.calls.push(selected.uri);
+    f.publish({ album: selected, status: "listening" });
+    f.setPlayback({ currentAlbum: selected, progress: 0 });
+  };
   await openRecord(f, inspectedAlbum);
-  assert.ok(await f.findByText("Another opening"));
-  await act(async () =>
-    fireEvent.click(
-      f.getByRole("button", { name: "Now listening · Selected album" }),
-    ),
-  );
-  assert.equal(f.player.isPlaying(), false);
-  assert.equal(f.player.getProgress(), 91000);
-  assert.deepEqual(f.calls, [album.uri]);
+  assert.equal(f.player.isPlaying(), true);
+  assert.equal(f.player.data.context.uri, inspectedAlbum.uri);
+  assert.deepEqual(f.calls, [album.uri, inspectedAlbum.uri]);
 });
 
 test("opening the current album offers navigation instead of an implicit restart", async () => {
@@ -700,5 +704,141 @@ test("Home and individual album details retain their own scroll positions", asyn
   assert.equal(main.scrollTop, 320);
   await openRecord(f);
   assert.equal(main.scrollTop, 160);
+  assert.deepEqual(f.calls, []);
+});
+
+test("an idle player starts the opened album once after its details load", async () => {
+  const f = setup({ initiallyPlaying: false });
+  const main = f.getByRole("main");
+  main.scrollTop = 320;
+  await openRecord(f);
+  assert.deepEqual(f.calls, [album.uri]);
+  assert.ok(f.getByText("Starting album…"));
+  await act(async () => {
+    f.publish({ album, status: "listening" });
+    f.setPlayback({ progress: 0 });
+    f.start.resolve();
+  });
+  assert.ok(f.getByRole("navigation", { name: "Listening navigation" }));
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  assert.equal(main.scrollTop, 320);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("opening the current paused album resumes without restarting or seeking", async () => {
+  const f = setup();
+  await beginListening(f, { paused: true, progress: 91000 });
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await openRecord(f);
+  assert.equal(f.player.isPlaying(), true);
+  assert.equal(f.player.getProgress(), 91000);
+  assert.deepEqual(f.calls, [album.uri, "resume"]);
+});
+
+test("resuming a paused album prefers Spotify's native resume operation", async () => {
+  const f = setup();
+  await beginListening(f, { paused: true, progress: 91000 });
+  f.player.origin = {
+    resume: async () => {
+      f.calls.push("native-resume");
+      f.setPlayback({ progress: 91000 });
+    },
+  };
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await openRecord(f);
+  assert.equal(f.player.getProgress(), 91000);
+  assert.deepEqual(f.calls, [album.uri, "native-resume"]);
+});
+
+test("a failed automatic resume reports the error without restarting the album", async () => {
+  const f = setup();
+  await beginListening(f, { paused: true, progress: 91000 });
+  f.player.origin = {
+    resume: async () => {
+      throw Error("Resume failed");
+    },
+  };
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await openRecord(f);
+  assert.equal(f.getByRole("alert").textContent, "Resume failed");
+  assert.equal(f.player.getProgress(), 91000);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("an unknown player state leaves album details available without automatic playback", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.player.isPlaying = () => undefined;
+  await openRecord(f);
+  assert.ok(f.getByRole("button", { name: "Play album", exact: true }));
+  assert.deepEqual(f.calls, []);
+});
+
+test("buffering playback is preserved when opening another album", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.player.data = { isBuffering: true };
+  await openRecord(f);
+  assert.deepEqual(f.calls, []);
+});
+
+test("automatic playback is cancelled if music starts while details are loading", async () => {
+  const f = setup({ initiallyPlaying: false });
+  const load = deferred();
+  f.context.catalog.album = () => load.promise;
+  await openRecord(f);
+  assert.deepEqual(f.calls, []);
+  await act(async () => {
+    f.setPlayback({ progress: 24000 });
+    load.resolve(album);
+  });
+  assert.equal(f.player.getProgress(), 24000);
+  assert.deepEqual(f.calls, []);
+});
+
+test("leaving details before they load cancels the automatic start", async () => {
+  const f = setup({ initiallyPlaying: false });
+  const load = deferred();
+  f.context.catalog.album = () => load.promise;
+  await openRecord(f);
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  await act(async () => load.resolve(album));
+  assert.ok(f.getByRole("heading", { name: "Find your next record." }));
+  assert.deepEqual(f.calls, []);
+});
+
+test("pausing after inspecting an album does not start it unexpectedly", async () => {
+  const f = setup();
+  await openRecord(f);
+  await act(async () => f.setPlayback({ paused: true, progress: 52000 }));
+  assert.equal(f.player.isPlaying(), false);
+  assert.deepEqual(f.calls, []);
+});
+
+test("retrying a failed detail load does not silently start playback", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.context.catalog.album = async () => {
+    throw Error("Details unavailable");
+  };
+  await openRecord(f);
+  assert.ok(f.getByRole("alert"));
+  f.context.catalog.album = async () => album;
+  await act(async () =>
+    fireEvent.click(f.getByRole("button", { name: "Retry album details" })),
+  );
+  assert.ok(f.getByText("Opening song"));
+  assert.deepEqual(f.calls, []);
+});
+
+test("an unavailable album remains readable without attempting an automatic start", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.context.catalog.album = async () => ({
+    ...album,
+    tracks: [{ ...album.tracks[0], playability: { playable: false } }],
+  });
+  await openRecord(f);
+  assert.ok(f.getByText("Opening song"));
+  assert.equal(
+    f.getByRole("button", { name: "Play album", exact: true }).disabled,
+    true,
+  );
   assert.deepEqual(f.calls, []);
 });
