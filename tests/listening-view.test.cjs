@@ -107,6 +107,8 @@ function setup() {
       playerListeners.get(event)?.forEach((fn) => fn());
   }
   const context = vm.createContext({
+    window: dom.window,
+    document: dom.window.document,
     Spicetify: {
       React,
       Platform: { History: { push: (route) => calls.push(route) } },
@@ -441,4 +443,33 @@ test("a released session removes the Home return action", async () => {
   });
   assert.equal(f.queryByRole("button", { name: /Now listening/ }), null);
   assert.ok(f.getByRole("heading", { name: "Find your next record." }));
+});
+
+test("changing the recommendation basis preserves a paused listening session", async () => {
+  const f = setup();
+  const other = { ...album, uri: "spotify:album:other", name: "Another album" };
+  f.context.catalog.homeAlbums = async () => [other];
+  f.rerender(React.createElement(f.context.App, { key: "with-suggestions" }));
+  await beginListening(f, { paused: true, progress: 91000 });
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  fireEvent.click(
+    await f.findByRole("button", { name: "Change recommendation basis" }),
+  );
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", {
+        name: "Use Another album by Artist A as recommendation basis",
+      }),
+    ),
+  );
+  assert.equal(f.player.isPlaying(), false);
+  assert.equal(f.player.getProgress(), 91000);
+  assert.deepEqual(f.calls, [album.uri]);
+  fireEvent.click(
+    f.getByRole("button", { name: "Now listening · Selected album" }),
+  );
+  fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
+  const discovery = within(f.getByRole("region", { name: "Further afield" }));
+  assert.ok(discovery.getByText("Another album"));
+  assert.deepEqual(f.calls, [album.uri]);
 });

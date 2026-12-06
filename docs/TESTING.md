@@ -56,3 +56,7 @@ python scripts/smoke-macos.py darwin-arm64
 Use `darwin-amd64` on Intel. To test an already published package, pass `--package /absolute/path/to/package.dmg`. On a local Mac which already has Spicetify, `--allow-existing-cli` records that the app reused the installed CLI; it must not be used by clean-environment CI. The script runs the shipped CLI separately in both cases. It uses Launch Services, matching normal `.app` launching, rather than invoking `Contents/MacOS` directly. No real Spotify patch, playback, login or removal is performed.
 
 This check does not exercise browser quarantine/Gatekeeper approval, App Management permission grants, or a full install/remove cycle against the owner's Spotify. These remain explicit manual checks.
+
+## Further afield basis picker
+
+Check the initial recent/suggested-album fallback, Change groups, artwork, artist labels and the selected check. Select another basis while playing and paused: only Further afield should refresh, with no start/pause/seek or queue/settings changes. Return from the listening screen and artist search; the basis must remain selected. Test slow overlapping responses, failed loads and Retry, no choices, duplicate choices and a late-arriving default after a manual selection. Check Escape closes only the picker, outside clicks dismiss it, focus returns to Change after choosing, and the popup fits above/below the row and scrolls on short/narrow windows.

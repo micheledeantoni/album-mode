@@ -14,6 +14,7 @@ Album Mode is a Spicetify custom app and a separate global navigation extension.
 | `src/ui/player.js` | Track list, current song, controls and measured album progress |
 | `src/ui/album-card.js` | Shared album cover, title, artist and year |
 | `src/ui/recommendations.js` | Same-artist and related albums alongside a listening session |
+| `src/ui/album-basis-picker.js` | Grouped recommendation-basis selection, focus and popup lifecycle |
 | `src/ui/home.js` | Discovery shelves, debounced artist search and discography |
 | `src/ui/app.js` | Home/listening navigation, pending startup, error feedback and immersive lifecycle |
 | `src/entry.js` | Spicetify `render()` entry point |

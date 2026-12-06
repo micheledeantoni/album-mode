@@ -293,7 +293,13 @@ function AlbumMode() {
       h(
         "div",
         { hidden: listening },
-        h(AlbumHome, { onPlay: playAlbum, starting }),
+        h(AlbumHome, {
+          onPlay: playAlbum,
+          starting,
+          currentAlbum: session?.album,
+          currentAlbumLabel: complete ? "Last listened" : "Now listening",
+          active: !listening,
+        }),
       ),
       h(
         "p",

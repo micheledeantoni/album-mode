@@ -13,6 +13,7 @@ const modules = [
   "ui/player.js",
   "ui/album-card.js",
   "ui/recommendations.js",
+  "ui/album-basis-picker.js",
   "ui/home.js",
   "ui/app.js",
   "entry.js",
