@@ -2090,6 +2090,8 @@ function AlbumMode() {
       const player = Spicetify.Player;
       const state =
         player?.origin?.getState?.() ?? player?.origin?._state ?? player?.data;
+      // Spotify restores paused tracks with isBuffering still true until playback starts.
+      if (state?.isPaused === true) return true;
       if (state?.isBuffering) return false;
       // Spicetify's isPlaying() only negates isPaused, even when no item is loaded.
       if (state && !state.item) return true;

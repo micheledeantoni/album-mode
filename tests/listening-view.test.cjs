@@ -878,3 +878,13 @@ test("an empty buffering player is preserved while it waits for a track", async 
   await openRecord(f);
   assert.deepEqual(f.calls, []);
 });
+
+test("a restored paused Spotify track can autoplay even while marked buffering", async () => {
+  const f = setup({ initiallyPlaying: false });
+  const state = { item: album.tracks[0], isPaused: true, isBuffering: true };
+  f.player.data = state;
+  f.player.origin = { getState: () => state };
+  f.player.isPlaying = () => !state.isPaused;
+  await openRecord(f);
+  assert.deepEqual(f.calls, [album.uri]);
+});
