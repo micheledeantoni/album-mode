@@ -842,3 +842,39 @@ test("an unavailable album remains readable without attempting an automatic star
   );
   assert.deepEqual(f.calls, []);
 });
+
+test("an empty native player starts an album even when isPlaying reports true", async () => {
+  const f = setup({ initiallyPlaying: false });
+  const state = { item: null, isPaused: false, isBuffering: false };
+  f.player.origin = { getState: () => state };
+  // Spicetify's helper is just !origin._state.isPaused, even without an item.
+  f.player.isPlaying = () => !state.isPaused;
+  await openRecord(f);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("the native state remains readable before Spicetify exposes player.data", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.player.origin = { _state: { item: null, isPaused: false } };
+  f.player.isPlaying = () => !f.player.origin._state.isPaused;
+  await openRecord(f);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("a playing native item is preserved before player.data becomes available", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.player.origin = {
+    getState: () => ({ item: album.tracks[0], isPaused: false }),
+  };
+  await openRecord(f);
+  assert.deepEqual(f.calls, []);
+});
+
+test("an empty buffering player is preserved while it waits for a track", async () => {
+  const f = setup({ initiallyPlaying: false });
+  f.player.origin = {
+    getState: () => ({ item: null, isPaused: false, isBuffering: true }),
+  };
+  await openRecord(f);
+  assert.deepEqual(f.calls, []);
+});

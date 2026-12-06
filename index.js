@@ -2087,10 +2087,14 @@ function AlbumMode() {
   }
   function playerIsIdle() {
     try {
-      return (
-        Spicetify.Player?.isPlaying?.() === false &&
-        !Spicetify.Player.data?.isBuffering
-      );
+      const player = Spicetify.Player;
+      const state =
+        player?.origin?.getState?.() ?? player?.origin?._state ?? player?.data;
+      if (state?.isBuffering) return false;
+      // Spicetify's isPlaying() only negates isPaused, even when no item is loaded.
+      if (state && !state.item) return true;
+      if (typeof state?.isPaused === "boolean") return state.isPaused;
+      return player?.isPlaying?.() === false;
     } catch (_) {
       // Unknown player state should leave playback alone.
       return false;
