@@ -170,6 +170,22 @@ body.album-mode-immersive .album-mode {
   cursor: pointer;
   margin: 12px 12px 0 0;
 }
+.album-mode-play-album {
+  background: var(--album-accent, #ddd);
+  color: #141819;
+  border-color: transparent;
+  font-weight: 600;
+}
+.album-mode-play-album:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+.album-mode-tracklist li.is-unavailable,
+.album-mode-unavailable {
+  color: #a7a7a7;
+}
+.album-mode-track-unavailable {
+  font-size: 11px;
+}
 .album-mode-action:disabled {
   opacity: 0.6;
   cursor: wait;
@@ -549,6 +565,20 @@ body.album-mode-immersive .album-mode {
   max-width: 1480px;
   margin: 0 auto;
 }
+.album-mode-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+.album-mode-header-actions .album-mode-action {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .album-mode-listening-main {
   min-width: 0;
 }
@@ -922,4 +952,53 @@ body.album-mode-immersive > .album-mode-portal {
   .album-mode-crate .album-mode-card img {
     width: 72px;
   }
+}
+
+.album-mode-library {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  vertical-align: top;
+  max-width: 100%;
+}
+.album-mode-save-album {
+  margin: 6px 12px 0 0;
+  cursor: pointer;
+}
+.album-mode-save-album[aria-pressed="true"] {
+  color: var(--text-bright-accent, #1ed760);
+}
+.album-mode-save-album[aria-pressed="false"] {
+  color: var(--text-subdued, #b3b3b3);
+}
+.album-mode-library-icon {
+  display: block;
+  fill: currentColor;
+}
+.album-mode-save-album:not([data-encore-id]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.album-mode-save-album:not([data-encore-id]):focus-visible {
+  outline: 2px solid var(--text-base, #fff);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+.album-mode-save-album:not([data-encore-id]):not(:disabled):hover {
+  transform: scale(1.04);
+}
+.album-mode-save-album:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.album-mode-session .album-mode-library-error {
+  color: #f1f1f1;
+  max-width: 40ch;
+  font-size: 13px;
 }

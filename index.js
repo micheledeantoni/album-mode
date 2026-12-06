@@ -51,7 +51,7 @@ const AlbumModeCatalog = (() => {
       ? "Spotify is receiving too many requests. Take a moment before trying again."
       : (error?.message ?? "Spotify is unavailable. Please try again later.");
   }
-  async function album(uri) {
+  async function album(uri, { forPlayback = true } = {}) {
     let result,
       tracks = [],
       offset = 0;
@@ -69,6 +69,7 @@ const AlbumModeCatalog = (() => {
       const items = page.tracksV2.items;
       // Fail closed: do not infer a final track from an incomplete catalogue page.
       if (
+        forPlayback &&
         items.some(
           (item) =>
             !item.track?.uri || item.track.playability?.playable === false,
@@ -78,7 +79,15 @@ const AlbumModeCatalog = (() => {
           "This album contains unavailable tracks and cannot start a complete listening session.",
         );
       }
-      tracks.push(...items.map((item) => item.track));
+      tracks.push(
+        ...items.map(
+          (item) =>
+            item.track ?? {
+              name: "Unavailable track",
+              playability: { playable: false },
+            },
+        ),
+      );
       offset += items.length;
       if (!items.length && offset < page.tracksV2.totalCount)
         throw Error("The album track list is incomplete.");
@@ -86,7 +95,8 @@ const AlbumModeCatalog = (() => {
       if (!Number.isFinite(page.tracksV2.totalCount) || offset > 2000)
         throw Error("The album track list is unavailable.");
     } while (true);
-    if (!tracks.length) throw Error("This album has no playable tracks.");
+    if (forPlayback && !tracks.length)
+      throw Error("This album has no playable tracks.");
     return { ...result, tracks };
   }
   function journey(groups, current) {
@@ -133,6 +143,8 @@ const AlbumModeCatalog = (() => {
       .slice(0, 6);
   }
   async function similar(current) {
+    if (!current.tracks[0]?.uri)
+      throw Error("Related albums are unavailable for this record.");
     const data = await request("similarAlbumsBasedOnThisTrack", {
       uri: seedTrack(current),
       limit: 50,
@@ -288,6 +300,69 @@ const AlbumModeCatalog = (() => {
     year,
     chronological,
   };
+})();
+
+// Source: src/library.js
+const AlbumModeLibrary = (() => {
+  function albumUri(uri) {
+    if (!/^spotify:album:[a-zA-Z0-9]+$/.test(uri ?? ""))
+      throw Error("Album information is unavailable.");
+  }
+  function api() {
+    const library = Spicetify.Platform?.LibraryAPI;
+    if (!library)
+      throw Error("Album saving is unavailable in this Spotify version.");
+    return library;
+  }
+  async function contains(uri) {
+    albumUri(uri);
+    const library = api();
+    if (typeof library.contains !== "function")
+      throw Error("Saved albums are unavailable in this Spotify version.");
+    const result = await library.contains(uri);
+    if (
+      !Array.isArray(result) ||
+      result.length !== 1 ||
+      typeof result[0] !== "boolean"
+    )
+      throw Error("Spotify could not confirm whether this album is saved.");
+    return result[0];
+  }
+  async function setSaved(uri, saved) {
+    albumUri(uri);
+    if (typeof saved !== "boolean")
+      throw Error("Choose whether to save this album.");
+    const library = api();
+    const method = saved ? "add" : "remove";
+    if (typeof library[method] !== "function")
+      throw Error("Album saving is unavailable in this Spotify version.");
+    await library[method]({ uris: [uri] });
+  }
+  function subscribe(uri, onChange) {
+    albumUri(uri);
+    // Native LibraryAPI contract inspected in Spotify 1.3.12.2781, 2026-12-06.
+    // Older clients can still refresh when the view regains focus.
+    try {
+      const events = api().getEvents?.();
+      if (
+        typeof events?.addListener !== "function" ||
+        typeof events?.removeListener !== "function"
+      )
+        return () => {};
+      const options = { uri };
+      const listener = ({ data } = {}) => {
+        if (data?.uri === uri && typeof data.isInLibrary === "boolean")
+          onChange(data.isInLibrary);
+      };
+      const unsubscribe = events.addListener("update_item", listener, options);
+      return typeof unsubscribe === "function"
+        ? unsubscribe
+        : () => events.removeListener("update_item", listener, options);
+    } catch (_) {
+      return () => {};
+    }
+  }
+  return { contains, setSaved, subscribe };
 })();
 
 // Source: src/playback/settings.js
@@ -1240,12 +1315,13 @@ function AlbumTrackList({ session }) {
         const duration = Number.isFinite(ms)
           ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`
           : "";
+        const available = !!track.uri && track.playability?.playable !== false;
         return h(
           "li",
           {
             key: `${index}:${track.uri}`,
             "aria-current": current === index ? "true" : undefined,
-            className: current === index ? "is-current" : "",
+            className: `${current === index ? "is-current" : ""}${available ? "" : " is-unavailable"}`,
           },
           h(
             "span",
@@ -1257,12 +1333,18 @@ function AlbumTrackList({ session }) {
             { className: "album-mode-track-name" },
             track.name ?? "Untitled track",
           ),
-          current === index &&
-            h(
-              "span",
-              { className: "album-mode-track-current" },
-              "Current track",
-            ),
+          !available
+            ? h(
+                "span",
+                { className: "album-mode-track-unavailable" },
+                "Unavailable",
+              )
+            : current === index &&
+                h(
+                  "span",
+                  { className: "album-mode-track-current" },
+                  "Current track",
+                ),
           h("span", { className: "album-mode-track-duration" }, duration),
         );
       }),
@@ -1393,16 +1475,16 @@ function AlbumPlaybackBar({ session }) {
 }
 
 // Source: src/ui/album-card.js
-function AlbumCard({ album, label, onPlay, starting }) {
+function AlbumCard({ album, label, onOpen, starting }) {
   const h = Spicetify.React.createElement;
   return h(
     "button",
     {
       type: "button",
       className: "album-mode-card",
-      onClick: () => onPlay(album),
+      onClick: () => onOpen(album),
       disabled: !!starting,
-      "aria-label": `Play ${album.name} from the first track`,
+      "aria-label": `Open ${album.name} album details`,
       "aria-busy": starting === album.uri,
     },
     h("img", {
@@ -1424,13 +1506,13 @@ function AlbumCard({ album, label, onPlay, starting }) {
     h(
       "span",
       { className: "album-mode-play", "aria-hidden": true },
-      starting === album.uri ? "Starting…" : "Play album",
+      "View album",
     ),
   );
 }
 
 // Source: src/ui/recommendations.js
-function AlbumRecommendations({ album, onPlay, starting }) {
+function AlbumRecommendations({ album, onOpen, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [journey, setJourney] = React.useState(null),
@@ -1492,7 +1574,7 @@ function AlbumRecommendations({ album, onPlay, starting }) {
                     key: album.uri,
                     album,
                     label,
-                    onPlay,
+                    onOpen,
                     starting,
                   }),
                 ),
@@ -1507,8 +1589,357 @@ function AlbumRecommendations({ album, onPlay, starting }) {
   );
 }
 
+// Source: src/ui/save-album-button.js
+function AlbumSaveButton({ album }) {
+  const React = Spicetify.React,
+    h = React.createElement;
+  const [state, setState] = React.useState({
+    saved: null,
+    busy: "checking",
+    error: null,
+  });
+  const mounted = React.useRef(false),
+    pending = React.useRef(false),
+    request = React.useRef(0);
+  const saved = React.useRef(null);
+  const uri = album.uri;
+  async function check() {
+    if (pending.current) return;
+    const version = ++request.current;
+    setState((previous) => ({ ...previous, busy: "checking", error: null }));
+    try {
+      const current = await AlbumModeLibrary.contains(uri);
+      if (!mounted.current || version !== request.current) return;
+      saved.current = current;
+      setState({ saved: current, busy: null, error: null });
+    } catch (error) {
+      if (mounted.current && version === request.current)
+        setState((previous) => ({
+          ...previous,
+          busy: null,
+          error: `Could not check this album in Your Library. ${AlbumModeCatalog.message(error)}`,
+        }));
+    }
+  }
+  React.useEffect(() => {
+    mounted.current = true;
+    const unsubscribe = AlbumModeLibrary.subscribe(uri, (value) => {
+      if (!mounted.current || pending.current) return;
+      ++request.current;
+      saved.current = value;
+      setState({ saved: value, busy: null, error: null });
+    });
+    const refresh = () => {
+      void check();
+    };
+    const visible = () => {
+      if (!document.hidden) refresh();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", visible);
+    void check();
+    return () => {
+      mounted.current = false;
+      ++request.current;
+      unsubscribe();
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [uri]);
+  async function toggle() {
+    if (pending.current || saved.current === null) return;
+    pending.current = true;
+    ++request.current;
+    const previous = saved.current,
+      next = !previous;
+    setState({
+      saved: previous,
+      busy: next ? "saving" : "removing",
+      error: null,
+    });
+    try {
+      await AlbumModeLibrary.setSaved(uri, next);
+      if (!mounted.current) return;
+      saved.current = next;
+      setState({ saved: next, busy: null, error: null });
+    } catch (error) {
+      if (mounted.current)
+        setState({
+          saved: previous,
+          busy: null,
+          error: `Could not ${next ? "save" : "remove"} this album. ${AlbumModeCatalog.message(error)}`,
+        });
+    } finally {
+      pending.current = false;
+    }
+  }
+  const label =
+    state.busy === "checking"
+      ? "Checking library…"
+      : state.busy === "saving"
+        ? "Saving…"
+        : state.busy === "removing"
+          ? "Removing…"
+          : "Retry library check";
+  const action = state.saved
+    ? "Remove from Your Library"
+    : "Save to Your Library";
+  const description = state.busy || state.saved === null ? label : action;
+  const Button = Spicetify.ReactComponent?.ButtonTertiary;
+  const Tooltip = Spicetify.ReactComponent?.TooltipWrapper;
+  // Spotify's album library icons, 24px variants (client 1.3.12.2781).
+  const paths = state.saved
+    ? [
+        "M1 12C1 5.925 5.925 1 12 1s11 4.925 11 11-4.925 11-11 11S1 18.075 1 12m16.398-2.38a1 1 0 0 0-1.414-1.413l-6.011 6.01-1.894-1.893a1 1 0 0 0-1.414 1.414l3.308 3.308z",
+      ]
+    : [
+        "M11.999 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m-11 9c0-6.075 4.925-11 11-11s11 4.925 11 11-4.925 11-11 11-11-4.925-11-11",
+        "M17.999 12a1 1 0 0 1-1 1h-4v4a1 1 0 1 1-2 0v-4h-4a1 1 0 1 1 0-2h4V7a1 1 0 1 1 2 0v4h4a1 1 0 0 1 1 1",
+      ];
+  const Icon = () =>
+    h(
+      "svg",
+      {
+        className: "album-mode-library-icon",
+        width: 32,
+        height: 32,
+        viewBox: "0 0 24 24",
+        "aria-hidden": true,
+        focusable: false,
+      },
+      paths.map((d, index) => h("path", { key: index, d })),
+    );
+  const button = h(
+    Button ?? "button",
+    {
+      type: "button",
+      className: "album-mode-save-album",
+      ...(Button
+        ? {
+            iconOnly: Icon,
+            size: "large",
+            condensed: true,
+            semanticColor: state.saved ? "textBrightAccent" : "textSubdued",
+          }
+        : {}),
+      disabled: !!state.busy,
+      "aria-pressed": state.saved === null ? undefined : state.saved,
+      "aria-busy": !!state.busy,
+      "aria-label": description,
+      title: Tooltip ? undefined : description,
+      onClick: state.saved === null ? check : toggle,
+    },
+    Button ? null : h(Icon),
+  );
+  return h(
+    "div",
+    { className: "album-mode-library" },
+    Tooltip
+      ? h(Tooltip, { label: description, placement: "top" }, button)
+      : button,
+    state.error &&
+      h(
+        "p",
+        { role: "alert", className: "album-mode-library-error" },
+        state.error,
+      ),
+  );
+}
+
+// Source: src/ui/album-view.js
+function albumAvailableForPlayback(album) {
+  return (
+    !!album?.tracks?.length &&
+    album.playability?.playable !== false &&
+    album.tracks.every(
+      (track) => !!track.uri && track.playability?.playable !== false,
+    )
+  );
+}
+function AlbumRecordView({
+  album,
+  session,
+  inspecting,
+  details,
+  hidden,
+  starting,
+  heading,
+  onHome,
+  onListen,
+  onOpen,
+  onPlay,
+  onRetryDetails,
+  onRetryStop,
+}) {
+  const h = Spicetify.React.createElement;
+  const matches = session?.album.uri === album.uri;
+  const complete = !inspecting && session?.status === "complete";
+  const ready = inspecting ? !!details?.album : !!session;
+  const recordSession = inspecting
+    ? matches
+      ? session
+      : { album, status: "preview" }
+    : session;
+  const currentAlbum =
+    matches && !["complete", "interrupted"].includes(session.status);
+  const unavailable = !albumAvailableForPlayback(album);
+  const status = starting
+    ? "Starting album…"
+    : inspecting
+      ? "Album details"
+      : complete
+        ? "Album ended"
+        : session.status === "starting"
+          ? "Starting album…"
+          : session.status === "stopping"
+            ? "Stopping playback…"
+            : session.status === "error"
+              ? "Playback needs attention"
+              : session.status === "interrupted"
+                ? "Session stopped before completion"
+                : "Listening session";
+  return h(
+    "div",
+    { className: "album-mode-listening-layout", hidden },
+    h(
+      "div",
+      { className: "album-mode-listening-main" },
+      h(
+        "nav",
+        {
+          className: "album-mode-listening-nav",
+          "aria-label": inspecting
+            ? "Album details navigation"
+            : "Listening navigation",
+        },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "album-mode-action",
+            disabled: !!starting,
+            onClick: onHome,
+          },
+          "← Back to albums",
+        ),
+        h("span", null, inspecting ? "ALBUM DETAILS" : "NOW LISTENING"),
+      ),
+      h(
+        "section",
+        { className: "album-mode-session" },
+        h("img", {
+          className: "album-mode-cover",
+          src: album.coverArt?.sources?.[0]?.url,
+          alt: "",
+        }),
+        h(
+          "div",
+          null,
+          h("p", { className: "album-mode-label", role: "status" }, status),
+          h("h2", { ref: heading, tabIndex: -1 }, album.name),
+          AlbumModeCatalog.year(album) &&
+            h(
+              "p",
+              { className: "album-mode-year" },
+              AlbumModeCatalog.year(album),
+            ),
+          h(
+            "p",
+            null,
+            AlbumModeCatalog.artists(album)
+              .map((artist) => artist.profile?.name)
+              .join(", "),
+          ),
+          inspecting &&
+            (currentAlbum && !starting
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "album-mode-action",
+                    onClick: onListen,
+                  },
+                  "Go to listening",
+                )
+              : h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "album-mode-action album-mode-play-album",
+                    disabled: !ready || unavailable || !!starting,
+                    "aria-label": "Play album",
+                    "aria-busy": !!starting,
+                    onClick: () => onPlay(album),
+                  },
+                  starting ? "Starting…" : "Play album",
+                )),
+          !hidden && h(AlbumSaveButton, { key: album.uri, album }),
+          inspecting &&
+            ready &&
+            unavailable &&
+            h(
+              "p",
+              { className: "album-mode-unavailable" },
+              "A complete listening session is unavailable for this album.",
+            ),
+          complete &&
+            h(
+              "p",
+              { className: "album-mode-silence" },
+              "Nothing is playing. Take your time.",
+            ),
+          !inspecting &&
+            session?.status === "error" &&
+            h(
+              "button",
+              {
+                type: "button",
+                className: "album-mode-action",
+                onClick: onRetryStop,
+              },
+              "Stop playback",
+            ),
+        ),
+      ),
+      ready
+        ? h(AlbumTrackList, { session: recordSession })
+        : details?.error
+          ? h(
+              "div",
+              null,
+              h("p", { role: "alert" }, details.error),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "album-mode-action",
+                  onClick: onRetryDetails,
+                },
+                "Retry album details",
+              ),
+            )
+          : h(
+              "p",
+              { role: "status", className: "album-mode-preparing" },
+              "Loading album details…",
+            ),
+    ),
+    h(
+      "aside",
+      {
+        className: "album-mode-listening-sidebar",
+        "aria-label": "Explore more albums",
+      },
+      h("p", { className: "album-mode-eyebrow" }, "Keep exploring"),
+      ready
+        ? h(AlbumRecommendations, { key: album.uri, album, onOpen, starting })
+        : h("p", { role: "status" }, "Finding more records…"),
+    ),
+  );
+}
+
 // Source: src/ui/home.js
-function AlbumHome({ onPlay, starting }) {
+function AlbumHome({ onOpen, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [recent, setRecent] = React.useState(null),
@@ -1614,7 +2045,7 @@ function AlbumHome({ onPlay, starting }) {
         "div",
         { className: "album-mode-grid" },
         items.map((album) =>
-          h(AlbumCard, { key: album.uri, album, onPlay, starting }),
+          h(AlbumCard, { key: album.uri, album, onOpen, starting }),
         ),
       ),
     );
@@ -1712,7 +2143,7 @@ function AlbumHome({ onPlay, starting }) {
       ? section(
           "artist-albums",
           `Albums by ${artist.name}`,
-          "Full-length releases, from earliest to latest. Choose an album to listen from the beginning.",
+          "Full-length releases, from earliest to latest. Choose an album to see its tracks before playing.",
           discography,
         )
       : !searching &&
@@ -1751,12 +2182,18 @@ function AlbumMode() {
   const [playbackError, setPlaybackError] = React.useState(null);
   const [starting, setStarting] = React.useState(null),
     [session, setSession] = React.useState(null);
-  const [selectedAlbum, setSelectedAlbum] = React.useState(null);
+  const [openedAlbum, setOpenedAlbum] = React.useState(null),
+    [details, setDetails] = React.useState(null),
+    [detailsReload, setDetailsReload] = React.useState(0);
+  const [autoStart, setAutoStart] = React.useState(false);
+  const [view, setView] = React.useState("listening");
+  const scrollPositions = React.useRef({ home: 0, listening: 0 }),
+    previousAlbum = React.useRef(null),
+    nowListening = React.useRef(null);
   const mainView = React.useRef(null),
-    focusHeading = React.useRef(null);
-  const pending = React.useRef(false),
-    mounted = React.useRef(true),
     heading = React.useRef(null);
+  const pending = React.useRef(false),
+    mounted = React.useRef(true);
   const sessionRef = React.useRef(null),
     exitRequested = React.useRef(false);
   const mount = React.useRef(null),
@@ -1766,11 +2203,13 @@ function AlbumMode() {
     [portal, setPortal] = React.useState(null);
   const [layoutUnavailable, setLayoutUnavailable] = React.useState(false);
   const exitImmersion = React.useCallback(() => {
-    // Restore the shell synchronously even if native session restoration/navigation fails.
     immersion.current?.release();
     immersion.current = null;
     setPortal(null);
     setImmersive(false);
+    setView("home");
+    setOpenedAlbum(null);
+    setAutoStart(false);
     if (pending.current) exitRequested.current = true;
     else if (sessionRef.current) void AlbumModeRuntime.controller.exit();
     try {
@@ -1815,37 +2254,143 @@ function AlbumMode() {
     };
   }, []);
   React.useEffect(() => {
-    if (session?.status === "complete") heading.current?.focus();
-  }, [session?.status]);
+    if (!openedAlbum || !immersive) return;
+    let active = true;
+    const uri = openedAlbum.uri;
+    setDetails(null);
+    const current = sessionRef.current?.album;
+    if (current?.uri === uri) {
+      setDetails({ uri, album: current });
+      return;
+    }
+    AlbumModeCatalog.album(uri, { forPlayback: false })
+      .then((album) => active && setDetails({ uri, album }))
+      .catch(
+        (error) =>
+          active && setDetails({ uri, error: AlbumModeCatalog.message(error) }),
+      );
+    return () => {
+      active = false;
+    };
+  }, [openedAlbum?.uri, detailsReload, immersive]);
+
+  const listening = view === "listening" && !!session;
+  const inspecting = view === "details" && !!openedAlbum;
+  const focused = listening || inspecting;
+  const matchingSession =
+    !!session && !!openedAlbum && session.album.uri === openedAlbum.uri;
+  const detailResult = matchingSession
+    ? { uri: openedAlbum.uri, album: session.album }
+    : details?.uri === openedAlbum?.uri
+      ? details
+      : null;
+  const album = inspecting
+    ? (detailResult?.album ?? openedAlbum)
+    : session?.album;
+  const complete = session?.status === "complete";
+  const viewKey = inspecting
+    ? `details:${openedAlbum.uri}`
+    : listening
+      ? "listening"
+      : "home";
+
+  function navigate(nextView) {
+    scrollPositions.current[viewKey] = mainView.current?.scrollTop ?? 0;
+    setAutoStart(false);
+    setView(nextView);
+  }
+  function openAlbum(album) {
+    if (pending.current) return;
+    scrollPositions.current[viewKey] = mainView.current?.scrollTop ?? 0;
+    setAutoStart(playerIsIdle());
+    setOpenedAlbum(album);
+    setView("details");
+  }
+  function playerIsIdle() {
+    try {
+      const player = Spicetify.Player;
+      const state =
+        player?.origin?.getState?.() ?? player?.origin?._state ?? player?.data;
+      // Spotify restores paused tracks with isBuffering still true until playback starts.
+      if (state?.isPaused === true) return true;
+      if (state?.isBuffering) return false;
+      // Spicetify's isPlaying() only negates isPaused, even when no item is loaded.
+      if (state && !state.item) return true;
+      if (typeof state?.isPaused === "boolean") return state.isPaused;
+      return player?.isPlaying?.() === false;
+    } catch (_) {
+      // Unknown player state should leave playback alone.
+      return false;
+    }
+  }
+  async function resumeAlbum() {
+    if (pending.current) return;
+    pending.current = true;
+    setStarting(openedAlbum.uri);
+    setPlaybackError(null);
+    try {
+      const player = Spicetify.Player;
+      await (player.origin?.resume ? player.origin.resume() : player.play());
+      if (mounted.current && !exitRequested.current) navigate("listening");
+    } catch (error) {
+      if (mounted.current) setPlaybackError(AlbumModeCatalog.message(error));
+    } finally {
+      pending.current = false;
+      if (exitRequested.current) void AlbumModeRuntime.controller.exit();
+      if (mounted.current) setStarting(null);
+    }
+  }
+  React.useEffect(() => {
+    if (!autoStart || !inspecting || !detailResult) return;
+    // Consume this opening once; a later pause, completion or Retry must not trigger music.
+    setAutoStart(false);
+    if (!albumAvailableForPlayback(detailResult.album) || !playerIsIdle())
+      return;
+    const current = sessionRef.current;
+    if (["starting", "stopping", "error"].includes(current?.status)) return;
+    if (
+      current?.status === "listening" &&
+      current.album.uri === openedAlbum.uri &&
+      albumPlaybackView(Spicetify.Player, current).index !== null
+    )
+      void resumeAlbum();
+    else void playAlbum(detailResult.album);
+  }, [autoStart, inspecting, detailResult, openedAlbum]);
   async function playAlbum(album) {
     if (pending.current) return;
     pending.current = true;
-    setSelectedAlbum(album);
     setStarting(album.uri);
     setPlaybackError(null);
     try {
       await AlbumModeRuntime.controller.start(album);
+      if (
+        mounted.current &&
+        !exitRequested.current &&
+        sessionRef.current?.album.uri === album.uri
+      )
+        navigate("listening");
     } catch (error) {
-      if (mounted.current) {
-        setPlaybackError(AlbumModeCatalog.message(error));
-        setSelectedAlbum(null);
-      }
+      if (mounted.current) setPlaybackError(AlbumModeCatalog.message(error));
     } finally {
       pending.current = false;
       if (exitRequested.current) void AlbumModeRuntime.controller.exit();
-      if (mounted.current) {
-        setStarting(null);
-        setSelectedAlbum(null);
-      }
+      if (mounted.current) setStarting(null);
     }
   }
-  const complete = session?.status === "complete" && !selectedAlbum;
-  const album = selectedAlbum ?? session?.album;
-  const ready = !!session && session.album.uri === album?.uri && !selectedAlbum;
+  React.useEffect(() => {
+    if (complete && listening) heading.current?.focus({ preventScroll: true });
+  }, [complete, listening]);
   React.useLayoutEffect(() => {
-    mainView.current?.scrollTo?.({ top: 0, behavior: "instant" });
-    if (album) focusHeading.current?.focus({ preventScroll: true });
-  }, [album?.uri, !!album]);
+    if (previousAlbum.current !== session?.album.uri) {
+      scrollPositions.current.listening = 0;
+      previousAlbum.current = session?.album.uri;
+    }
+    if (mainView.current)
+      mainView.current.scrollTop = scrollPositions.current[viewKey] ?? 0;
+    if (focused) heading.current?.focus({ preventScroll: true });
+    else nowListening.current?.focus({ preventScroll: true });
+  }, [viewKey, session?.album.uri, focused]);
+
   const content = h(
     "div",
     { className: "album-mode-frame" },
@@ -1855,21 +2400,41 @@ function AlbumMode() {
       { className: "album-mode-header" },
       h("h1", null, "Album Mode"),
       h(
-        "button",
+        "nav",
         {
-          ref: exitButton,
-          type: "button",
-          className: "album-mode-exit",
-          onClick: exitImmersion,
+          className: "album-mode-header-actions",
+          "aria-label": "Album Mode navigation",
         },
-        "Exit Album Mode",
+        session &&
+          !listening &&
+          h(
+            "button",
+            {
+              ref: nowListening,
+              type: "button",
+              className: "album-mode-action",
+              disabled: !!starting,
+              onClick: () => navigate("listening"),
+            },
+            `${complete ? "View album" : "Now listening"} · ${session.album.name}`,
+          ),
+        h(
+          "button",
+          {
+            ref: exitButton,
+            type: "button",
+            className: "album-mode-exit",
+            onClick: exitImmersion,
+          },
+          "Exit Album Mode",
+        ),
       ),
     ),
     h(
       "main",
       {
         ref: mainView,
-        className: `album-mode${album ? " album-mode-focused" : ""}`,
+        className: `album-mode${focused ? " album-mode-focused" : ""}`,
         tabIndex: -1,
       },
       layoutUnavailable &&
@@ -1880,138 +2445,25 @@ function AlbumMode() {
         ),
       playbackError && h("p", { role: "alert" }, playbackError),
       album &&
-        h(
-          "div",
-          { className: "album-mode-listening-layout" },
-          h(
-            "div",
-            { className: "album-mode-listening-main" },
-            h(
-              "nav",
-              {
-                className: "album-mode-listening-nav",
-                "aria-label": "Listening navigation",
-              },
-              h(
-                "button",
-                {
-                  type: "button",
-                  className: "album-mode-action",
-                  disabled: !!starting,
-                  onClick: () => AlbumModeRuntime.controller.exit(),
-                },
-                "← Back to albums",
-              ),
-              h("span", null, "NOW LISTENING"),
-            ),
-            h(
-              "section",
-              { className: "album-mode-session" },
-              h("img", {
-                className: "album-mode-cover",
-                src: album.coverArt?.sources?.[0]?.url,
-                alt: "",
-              }),
-              h(
-                "div",
-                null,
-                h(
-                  "p",
-                  { className: "album-mode-label", role: "status" },
-                  complete
-                    ? "Album ended"
-                    : !ready || session.status === "starting"
-                      ? "Starting album…"
-                      : session.status === "stopping"
-                        ? "Stopping playback…"
-                        : session.status === "error"
-                          ? "Playback needs attention"
-                          : session.status === "interrupted"
-                            ? "Session stopped before completion"
-                            : "Listening session",
-                ),
-                h(
-                  "h2",
-                  {
-                    ref: (element) => {
-                      heading.current = element;
-                      focusHeading.current = element;
-                    },
-                    tabIndex: -1,
-                  },
-                  album.name,
-                ),
-                AlbumModeCatalog.year(album) &&
-                  h(
-                    "p",
-                    { className: "album-mode-year" },
-                    AlbumModeCatalog.year(album),
-                  ),
-                h(
-                  "p",
-                  null,
-                  AlbumModeCatalog.artists(album)
-                    .map((a) => a.profile?.name)
-                    .join(", "),
-                ),
-                complete &&
-                  h(
-                    "p",
-                    { className: "album-mode-silence" },
-                    "Nothing is playing. Take your time.",
-                  ),
-                ready &&
-                  session.status === "error" &&
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "album-mode-action",
-                      onClick: () => AlbumModeRuntime.controller.retryStop(),
-                    },
-                    "Stop playback",
-                  ),
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "album-mode-action",
-                    disabled: !!starting,
-                    onClick: () => AlbumModeRuntime.controller.exit(),
-                  },
-                  complete ? "Back to albums" : "End listening session",
-                ),
-              ),
-            ),
-            ready
-              ? h(AlbumTrackList, { session })
-              : h(
-                  "p",
-                  { role: "status", className: "album-mode-preparing" },
-                  "Preparing your album…",
-                ),
-          ),
-          h(
-            "aside",
-            {
-              className: "album-mode-listening-sidebar",
-              "aria-label": "Explore more albums",
-            },
-            h("p", { className: "album-mode-eyebrow" }, "Keep exploring"),
-            ready
-              ? h(AlbumRecommendations, {
-                  key: album.uri,
-                  album: session.album,
-                  onPlay: playAlbum,
-                  starting,
-                })
-              : h("p", { role: "status" }, "Finding your next records…"),
-          ),
-        ),
+        h(AlbumRecordView, {
+          album,
+          session,
+          inspecting,
+          details: detailResult,
+          hidden: !focused,
+          starting,
+          heading,
+          onHome: () => navigate("home"),
+          onListen: () => navigate("listening"),
+          onOpen: openAlbum,
+          onPlay: playAlbum,
+          onRetryDetails: () => setDetailsReload((value) => value + 1),
+          onRetryStop: () => AlbumModeRuntime.controller.retryStop(),
+        }),
       h(
         "div",
-        { hidden: !!album },
-        h(AlbumHome, { onPlay: playAlbum, starting }),
+        { hidden: focused },
+        h(AlbumHome, { onOpen: openAlbum, starting }),
       ),
       h(
         "p",

@@ -8,7 +8,8 @@ Find an artist, choose a record, and settle into its track list. The listening s
 
 - A home with recently listened albums, personal suggestions and adjacent discoveries.
 - Artist search with full-length albums in release order, including their years.
-- A dedicated listening screen as soon as you select an album.
+- Album details and tracks without interrupting music; automatic playback when Spotify is idle, with an explicit Play album button while music is playing.
+- Save or remove albums from Your Library directly from album details and the listening screen.
 - Ordered tracks, current-song highlighting, play/pause, volume and album progress.
 - Up to three same-artist albums and three similar albums, selected explicitly.
 
@@ -31,7 +32,7 @@ Download the [desktop installer preview](https://github.com/micheledeantoni/albu
 
 The installer also offers **Repair** and **Remove**. It preserves other Spicetify customizations. Package checksums are attached to the release. The Windows setup installs for the current user, bundles Spicetify, and provisions WebView2 when needed. It is an unsigned preview and Windows may show a publisher/SmartScreen warning. No GitHub account, Git, Node.js or PowerShell commands are required for the download route.
 
-The **Crates** interface uses three side-by-side record bins, one lead sleeve per category, charcoal backgrounds and lime accents. On small windows the bins stack vertically; selecting an album opens the focused listening screen.
+The **Crates** interface uses three side-by-side record bins, one lead sleeve per category, charcoal backgrounds and lime accents. On small windows the bins stack vertically; selecting an album opens its details, preserving any music already playing.
 
 ### Try it as a new Windows user
 
@@ -116,7 +117,7 @@ xdg-open "spotify:app:album-mode"
 Start-Process "spotify:app:album-mode"
 ```
 
-Choose an artist, select an album, and playback starts from its first track. **Back to albums** ends the listening session and restores the native settings changed for that session. Exit Album Mode returns to Spotify. Pause and volume remain available in the bottom bar.
+Choose an artist and select an album to inspect its details and track list. If Spotify is paused or idle, the album starts automatically after its details load. If music is already playing, it continues until you choose **Play album**. Opening the currently paused Album Mode album resumes it from its existing position; opening it while playing offers **Go to listening** without restarting it. **Back to albums** lets you browse without ending the listening session or changing playback. Use **Now listening · [album title]** on Home to return to the current album without restarting it, including while paused. After the album ends, this button becomes **View album**. Exit Album Mode returns to Spotify and restores the native settings changed for the session. The standard circular **+** library control saves the displayed album. A green check shows it is saved; clicking it removes the album from Your Library. The control checks Spotify's saved state and does not change playback. Pause and volume remain available in the bottom bar.
 
 ## Where the installer writes
 

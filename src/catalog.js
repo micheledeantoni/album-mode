@@ -49,7 +49,7 @@ const AlbumModeCatalog = (() => {
       ? "Spotify is receiving too many requests. Take a moment before trying again."
       : (error?.message ?? "Spotify is unavailable. Please try again later.");
   }
-  async function album(uri) {
+  async function album(uri, { forPlayback = true } = {}) {
     let result,
       tracks = [],
       offset = 0;
@@ -67,6 +67,7 @@ const AlbumModeCatalog = (() => {
       const items = page.tracksV2.items;
       // Fail closed: do not infer a final track from an incomplete catalogue page.
       if (
+        forPlayback &&
         items.some(
           (item) =>
             !item.track?.uri || item.track.playability?.playable === false,
@@ -76,7 +77,15 @@ const AlbumModeCatalog = (() => {
           "This album contains unavailable tracks and cannot start a complete listening session.",
         );
       }
-      tracks.push(...items.map((item) => item.track));
+      tracks.push(
+        ...items.map(
+          (item) =>
+            item.track ?? {
+              name: "Unavailable track",
+              playability: { playable: false },
+            },
+        ),
+      );
       offset += items.length;
       if (!items.length && offset < page.tracksV2.totalCount)
         throw Error("The album track list is incomplete.");
@@ -84,7 +93,8 @@ const AlbumModeCatalog = (() => {
       if (!Number.isFinite(page.tracksV2.totalCount) || offset > 2000)
         throw Error("The album track list is unavailable.");
     } while (true);
-    if (!tracks.length) throw Error("This album has no playable tracks.");
+    if (forPlayback && !tracks.length)
+      throw Error("This album has no playable tracks.");
     return { ...result, tracks };
   }
   function journey(groups, current) {
@@ -131,6 +141,8 @@ const AlbumModeCatalog = (() => {
       .slice(0, 6);
   }
   async function similar(current) {
+    if (!current.tracks[0]?.uri)
+      throw Error("Related albums are unavailable for this record.");
     const data = await request("similarAlbumsBasedOnThisTrack", {
       uri: seedTrack(current),
       limit: 50,
