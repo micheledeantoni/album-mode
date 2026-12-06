@@ -6,6 +6,8 @@ Album Mode is a Spicetify custom app and a separate global navigation extension.
 
 | Source | Responsibility |
 | --- | --- |
+| `src/library.js` | Native saved-album checks, writes and per-album library subscriptions |
+| `src/ui/save-album-button.js` | Saved-state feedback, pending operations, errors and refresh lifecycle |
 | `src/catalog.js` | Spotify queries, complete album loading, artist search, release dates and recommendation filtering |
 | `src/playback/settings.js` | Snapshot, protect, verify and restore native listening preferences |
 | `src/playback/session.js` | Finite album playback, queue/order guards, boundary detection and optional diagnostics |

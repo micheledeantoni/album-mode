@@ -56,3 +56,7 @@ python scripts/smoke-macos.py darwin-arm64
 Use `darwin-amd64` on Intel. To test an already published package, pass `--package /absolute/path/to/package.dmg`. On a local Mac which already has Spicetify, `--allow-existing-cli` records that the app reused the installed CLI; it must not be used by clean-environment CI. The script runs the shipped CLI separately in both cases. It uses Launch Services, matching normal `.app` launching, rather than invoking `Contents/MacOS` directly. No real Spotify patch, playback, login or removal is performed.
 
 This check does not exercise browser quarantine/Gatekeeper approval, App Management permission grants, or a full install/remove cycle against the owner's Spotify. These remain explicit manual checks.
+
+## Saved albums
+
+From album details and the listening screen, verify Save album adds the displayed album to Spotify's Your Library and Saved removes it. Confirm the state persists after reopening the album, changes made in Spotify are reflected, and rapid repeated clicks issue only one write. Check failed reads/writes and Retry, then switch albums while a request is pending. Saving and removing must not start, pause, seek or replace playback or alter the queue/settings. For a live write check, use an initially unsaved album and restore it to unsaved after testing.

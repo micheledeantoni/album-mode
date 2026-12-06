@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, "..");
 // Ordered script fragments share a lexical scope in Spicetify's app wrapper.
 const modules = [
   "catalog.js",
+  "library.js",
   "playback/settings.js",
   "playback/session.js",
   "playback/runtime.js",
@@ -13,6 +14,7 @@ const modules = [
   "ui/player.js",
   "ui/album-card.js",
   "ui/recommendations.js",
+  "ui/save-album-button.js",
   "ui/album-view.js",
   "ui/home.js",
   "ui/app.js",

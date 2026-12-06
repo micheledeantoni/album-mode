@@ -124,6 +124,7 @@ function AlbumRecordView({
                   },
                   starting ? "Starting…" : "Play album",
                 )),
+          !hidden && h(AlbumSaveButton, { key: album.uri, album }),
           inspecting &&
             ready &&
             unavailable &&

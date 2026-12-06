@@ -113,9 +113,18 @@ function setup({ initiallyPlaying = true } = {}) {
       playerListeners.get(event)?.forEach((fn) => fn());
   }
   const context = vm.createContext({
+    window: dom.window,
+    document: dom.window.document,
     Spicetify: {
       React,
-      Platform: { History: { push: (route) => calls.push(route) } },
+      Platform: {
+        History: { push: (route) => calls.push(route) },
+        LibraryAPI: {
+          contains: async () => [false],
+          add: async () => {},
+          remove: async () => {},
+        },
+      },
       Player: player,
     },
     setTimeout,
@@ -341,7 +350,7 @@ test("Back to albums and Now listening preserve playback and each view's scroll 
   assert.equal(document.activeElement, back);
   assert.equal(f.player.isPlaying(), true);
   assert.equal(f.player.getProgress(), 42000);
-  fireEvent.click(back);
+  await act(async () => fireEvent.click(back));
   assert.equal(main.scrollTop, 220);
   assert.ok(f.getByRole("region", { name: "Album tracks" }));
   assert.equal(
@@ -361,8 +370,10 @@ test("returning to Now listening leaves a paused album paused at the same positi
   const f = setup();
   await beginListening(f, { paused: true, progress: 91000 });
   fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
-  fireEvent.click(
-    f.getByRole("button", { name: "Now listening · Selected album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Selected album" }),
+    ),
   );
   assert.ok(f.getByRole("button", { name: "Play", exact: true }));
   assert.equal(f.player.isPlaying(), false);
@@ -379,8 +390,10 @@ test("the current song stays up to date when the album advances while browsing",
     f.publish({ album, status: "listening", index: 1 });
   });
   assert.ok(f.getByRole("button", { name: "Now listening · Selected album" }));
-  fireEvent.click(
-    f.getByRole("button", { name: "Now listening · Selected album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Selected album" }),
+    ),
   );
   const tracks = within(f.getByRole("region", { name: "Album tracks" }));
   assert.equal(
@@ -403,8 +416,10 @@ test("completion while browsing leaves Home and focus in place and offers View a
   });
   assert.equal(document.activeElement, input);
   assert.equal(f.queryByRole("region", { name: "Album tracks" }), null);
-  fireEvent.click(
-    f.getByRole("button", { name: "View album · Selected album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "View album · Selected album" }),
+    ),
   );
   assert.ok(f.getByText("Nothing is playing. Take your time."));
   assert.equal(f.player.isPlaying(), false);
@@ -436,8 +451,10 @@ test("starting another album updates Now listening and resets the listening scro
   assert.equal(f.getByRole("main").scrollTop, 0);
   assert.ok(f.getByRole("heading", { name: other.name }));
   fireEvent.click(f.getByRole("button", { name: "← Back to albums" }));
-  fireEvent.click(
-    f.getByRole("button", { name: "Now listening · Another album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Another album" }),
+    ),
   );
   assert.ok(f.getByRole("heading", { name: other.name }));
   assert.deepEqual(f.calls, [album.uri, other.uri]);
@@ -589,8 +606,10 @@ test("a delayed detail response cannot reopen details after returning to Now lis
     uri === inspectedAlbum.uri ? load.promise : Promise.resolve(album);
   await openRecord(f, inspectedAlbum);
   assert.ok(f.getByText("Loading album details…"));
-  fireEvent.click(
-    f.getByRole("button", { name: "Now listening · Selected album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Selected album" }),
+    ),
   );
   await act(async () => {
     load.resolve(inspectedAlbum);
@@ -618,8 +637,10 @@ test("stale details cannot overwrite a more recently inspected record", async ()
         ? latest.promise
         : Promise.resolve(album);
   await openRecord(f, inspectedAlbum);
-  fireEvent.click(
-    f.getByRole("button", { name: "Now listening · Selected album" }),
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Selected album" }),
+    ),
   );
   await openRecord(f, newer);
   await act(async () => {
@@ -886,5 +907,52 @@ test("a restored paused Spotify track can autoplay even while marked buffering",
   f.player.origin = { getState: () => state };
   f.player.isPlaying = () => !state.isPaused;
   await openRecord(f);
+  assert.deepEqual(f.calls, [album.uri]);
+});
+
+test("saving in details and listening uses the displayed album without changing playback", async () => {
+  const f = setup();
+  enableOtherRecords(f);
+  const saved = new Set(),
+    writes = [];
+  f.context.Spicetify.Platform.LibraryAPI = {
+    contains: async (uri) => [saved.has(uri)],
+    add: async ({ uris }) => {
+      writes.push(["add", uris[0]]);
+      saved.add(uris[0]);
+    },
+    remove: async ({ uris }) => {
+      writes.push(["remove", uris[0]]);
+      saved.delete(uris[0]);
+    },
+  };
+  await beginListening(f, { progress: 51000 });
+  await act(async () =>
+    fireEvent.click(
+      await f.findByRole("button", { name: "Save album to Your Library" }),
+    ),
+  );
+  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  await openRecord(f, inspectedAlbum);
+  await act(async () =>
+    fireEvent.click(
+      await f.findByRole("button", { name: "Save album to Your Library" }),
+    ),
+  );
+  assert.deepEqual(writes, [
+    ["add", album.uri],
+    ["add", inspectedAlbum.uri],
+  ]);
+  assert.equal(f.player.getProgress(), 51000);
+  assert.equal(f.player.isPlaying(), true);
+  assert.deepEqual(f.calls, [album.uri]);
+  await act(async () =>
+    fireEvent.click(
+      f.getByRole("button", { name: "Now listening · Selected album" }),
+    ),
+  );
+  assert.ok(
+    await f.findByRole("button", { name: "Remove album from Your Library" }),
+  );
   assert.deepEqual(f.calls, [album.uri]);
 });
