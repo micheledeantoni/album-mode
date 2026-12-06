@@ -108,12 +108,13 @@ function AlbumTrackList({ session }) {
         const duration = Number.isFinite(ms)
           ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`
           : "";
+        const available = !!track.uri && track.playability?.playable !== false;
         return h(
           "li",
           {
             key: `${index}:${track.uri}`,
             "aria-current": current === index ? "true" : undefined,
-            className: current === index ? "is-current" : "",
+            className: `${current === index ? "is-current" : ""}${available ? "" : " is-unavailable"}`,
           },
           h(
             "span",
@@ -125,12 +126,18 @@ function AlbumTrackList({ session }) {
             { className: "album-mode-track-name" },
             track.name ?? "Untitled track",
           ),
-          current === index &&
-            h(
-              "span",
-              { className: "album-mode-track-current" },
-              "Current track",
-            ),
+          !available
+            ? h(
+                "span",
+                { className: "album-mode-track-unavailable" },
+                "Unavailable",
+              )
+            : current === index &&
+                h(
+                  "span",
+                  { className: "album-mode-track-current" },
+                  "Current track",
+                ),
           h("span", { className: "album-mode-track-duration" }, duration),
         );
       }),

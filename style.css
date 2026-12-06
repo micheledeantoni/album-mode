@@ -170,6 +170,22 @@ body.album-mode-immersive .album-mode {
   cursor: pointer;
   margin: 12px 12px 0 0;
 }
+.album-mode-play-album {
+  background: var(--album-accent, #ddd);
+  color: #141819;
+  border-color: transparent;
+  font-weight: 600;
+}
+.album-mode-play-album:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+.album-mode-tracklist li.is-unavailable,
+.album-mode-unavailable {
+  color: #a7a7a7;
+}
+.album-mode-track-unavailable {
+  font-size: 11px;
+}
 .album-mode-action:disabled {
   opacity: 0.6;
   cursor: wait;
@@ -548,6 +564,20 @@ body.album-mode-immersive .album-mode {
   align-items: start;
   max-width: 1480px;
   margin: 0 auto;
+}
+.album-mode-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+.album-mode-header-actions .album-mode-action {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .album-mode-listening-main {
   min-width: 0;

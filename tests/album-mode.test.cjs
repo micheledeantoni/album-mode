@@ -788,3 +788,29 @@ test("diagnostics require explicit opt-in and stop recording when disabled", asy
   await f.controller.exit();
   assert.equal(f.logs.length, 1);
 });
+
+test("read-only album details include unavailable tracks without weakening playback validation", async () => {
+  const f = setup();
+  f.album.tracksV2.items[1].track.name = "Unavailable closing song";
+  f.album.tracksV2.items[1].track.playability.playable = false;
+  const details = await f.catalog.album(f.album.uri, { forPlayback: false });
+  assert.equal(details.tracks.length, 2);
+  assert.equal(details.tracks[1].name, "Unavailable closing song");
+  assert.equal(details.tracks[1].playability.playable, false);
+  await assert.rejects(f.controller.start(f.album), /unavailable tracks/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.settingWrites.length, 0);
+});
+
+test("read-only details keep missing tracks visible instead of fabricating a playable URI", async () => {
+  const f = setup();
+  f.album.tracksV2.items[1] = { track: null };
+  const details = await f.catalog.album(f.album.uri, { forPlayback: false });
+  assert.equal(details.tracks.length, 2);
+  assert.equal(details.tracks[1].name, "Unavailable track");
+  assert.equal(details.tracks[1].uri, undefined);
+  assert.equal(details.tracks[1].playability.playable, false);
+  await assert.rejects(f.controller.start(f.album), /unavailable tracks/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.settingWrites.length, 0);
+});
