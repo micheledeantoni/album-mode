@@ -1,4 +1,4 @@
-function AlbumHome({ onPlay, starting }) {
+function AlbumHome({ onOpen, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [recent, setRecent] = React.useState(null),
@@ -104,7 +104,7 @@ function AlbumHome({ onPlay, starting }) {
         "div",
         { className: "album-mode-grid" },
         items.map((album) =>
-          h(AlbumCard, { key: album.uri, album, onPlay, starting }),
+          h(AlbumCard, { key: album.uri, album, onOpen, starting }),
         ),
       ),
     );
@@ -202,7 +202,7 @@ function AlbumHome({ onPlay, starting }) {
       ? section(
           "artist-albums",
           `Albums by ${artist.name}`,
-          "Full-length releases, from earliest to latest. Choose an album to listen from the beginning.",
+          "Full-length releases, from earliest to latest. Choose an album to see its tracks before playing.",
           discography,
         )
       : !searching &&

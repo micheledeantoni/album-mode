@@ -15,7 +15,8 @@ Album Mode is a Spicetify custom app and a separate global navigation extension.
 | `src/ui/album-card.js` | Shared album cover, title, artist and year |
 | `src/ui/recommendations.js` | Same-artist and related albums alongside a listening session |
 | `src/ui/home.js` | Discovery shelves, debounced artist search and discography |
-| `src/ui/app.js` | Home/listening navigation, pending startup, error feedback and immersive lifecycle |
+| `src/ui/album-view.js` | Read-only album details and listening presentation, with an explicit playback action |
+| `src/ui/app.js` | Independent Home/details/listening navigation, read-only catalogue loading, pending startup and immersive lifecycle |
 | `src/entry.js` | Spicetify `render()` entry point |
 | `album-mode-launcher.js` | Global record button and installer-requested route handoff |
 | `style.css` | Shared presentation, Crates layout and responsive listening screen |
@@ -29,6 +30,8 @@ The generated root `index.js` is committed. This preserves the existing three-fi
 After an edit: `npm run format`, `npm run build`, `npm run check`, `npm test`. The checks reject a stale generated file. ESLint checks the assembled app so references between fragments and unused declarations are checked in their actual shared scope; formatting checks the editable sources. Commit both source and output.
 
 For local Spotify testing, run `node scripts/install.cjs` to copy the payload to `00-runtime`, verify `spicetify path -a album-mode`, then apply from a process allowed to modify Spotify. A launcher button alone does not establish that the app route loaded.
+
+Opening details calls the catalogue with `forPlayback: false` and never invokes the session controller. Unavailable tracks remain visible, while playback still uses the default strict complete-track-list validation. The inspected album and the active session are separate; late detail responses cannot navigate or replace playback.
 
 ## Playback boundaries
 

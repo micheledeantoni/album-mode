@@ -1,4 +1,4 @@
-function AlbumRecommendations({ album, onPlay, starting }) {
+function AlbumRecommendations({ album, onOpen, starting }) {
   const React = Spicetify.React,
     h = React.createElement;
   const [journey, setJourney] = React.useState(null),
@@ -60,7 +60,7 @@ function AlbumRecommendations({ album, onPlay, starting }) {
                     key: album.uri,
                     album,
                     label,
-                    onPlay,
+                    onOpen,
                     starting,
                   }),
                 ),

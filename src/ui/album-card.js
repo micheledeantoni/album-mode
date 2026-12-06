@@ -1,13 +1,13 @@
-function AlbumCard({ album, label, onPlay, starting }) {
+function AlbumCard({ album, label, onOpen, starting }) {
   const h = Spicetify.React.createElement;
   return h(
     "button",
     {
       type: "button",
       className: "album-mode-card",
-      onClick: () => onPlay(album),
+      onClick: () => onOpen(album),
       disabled: !!starting,
-      "aria-label": `Play ${album.name} from the first track`,
+      "aria-label": `Open ${album.name} album details`,
       "aria-busy": starting === album.uri,
     },
     h("img", {
@@ -29,7 +29,7 @@ function AlbumCard({ album, label, onPlay, starting }) {
     h(
       "span",
       { className: "album-mode-play", "aria-hidden": true },
-      starting === album.uri ? "Starting…" : "Play album",
+      "View album",
     ),
   );
 }
