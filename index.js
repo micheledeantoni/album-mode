@@ -1680,31 +1680,63 @@ function AlbumSaveButton({ album }) {
         ? "Saving…"
         : state.busy === "removing"
           ? "Removing…"
-          : state.saved === null
-            ? "Retry library check"
-            : state.saved
-              ? "Saved"
-              : "Save album";
+          : "Retry library check";
   const action = state.saved
-    ? "Remove album from Your Library"
-    : "Save album to Your Library";
+    ? "Remove from Your Library"
+    : "Save to Your Library";
+  const description = state.busy || state.saved === null ? label : action;
+  const Button = Spicetify.ReactComponent?.ButtonTertiary;
+  const Tooltip = Spicetify.ReactComponent?.TooltipWrapper;
+  // Spotify's album library icons, 24px variants (client 1.3.12.2781).
+  const paths = state.saved
+    ? [
+        "M1 12C1 5.925 5.925 1 12 1s11 4.925 11 11-4.925 11-11 11S1 18.075 1 12m16.398-2.38a1 1 0 0 0-1.414-1.413l-6.011 6.01-1.894-1.893a1 1 0 0 0-1.414 1.414l3.308 3.308z",
+      ]
+    : [
+        "M11.999 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m-11 9c0-6.075 4.925-11 11-11s11 4.925 11 11-4.925 11-11 11-11-4.925-11-11",
+        "M17.999 12a1 1 0 0 1-1 1h-4v4a1 1 0 1 1-2 0v-4h-4a1 1 0 1 1 0-2h4V7a1 1 0 1 1 2 0v4h4a1 1 0 0 1 1 1",
+      ];
+  const Icon = () =>
+    h(
+      "svg",
+      {
+        className: "album-mode-library-icon",
+        width: 32,
+        height: 32,
+        viewBox: "0 0 24 24",
+        "aria-hidden": true,
+        focusable: false,
+      },
+      paths.map((d, index) => h("path", { key: index, d })),
+    );
+  const button = h(
+    Button ?? "button",
+    {
+      type: "button",
+      className: "album-mode-save-album",
+      ...(Button
+        ? {
+            iconOnly: Icon,
+            size: "large",
+            condensed: true,
+            semanticColor: state.saved ? "textBrightAccent" : "textSubdued",
+          }
+        : {}),
+      disabled: !!state.busy,
+      "aria-pressed": state.saved === null ? undefined : state.saved,
+      "aria-busy": !!state.busy,
+      "aria-label": description,
+      title: Tooltip ? undefined : description,
+      onClick: state.saved === null ? check : toggle,
+    },
+    Button ? null : h(Icon),
+  );
   return h(
     "div",
     { className: "album-mode-library" },
-    h(
-      "button",
-      {
-        type: "button",
-        className: "album-mode-action album-mode-save-album",
-        disabled: !!state.busy,
-        "aria-pressed": state.saved === null ? undefined : state.saved,
-        "aria-busy": !!state.busy,
-        "aria-label": state.busy || state.saved === null ? label : action,
-        title: state.saved === null ? undefined : action,
-        onClick: state.saved === null ? check : toggle,
-      },
-      label,
-    ),
+    Tooltip
+      ? h(Tooltip, { label: description, placement: "top" }, button)
+      : button,
     state.error &&
       h(
         "p",

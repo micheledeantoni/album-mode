@@ -35,7 +35,7 @@ function deferred() {
   });
   return { promise, resolve, reject };
 }
-function setup({ saved = false, contains, add, remove } = {}) {
+function setup({ saved = false, contains, add, remove, components } = {}) {
   const savedAlbums = new Set(saved ? [album.uri] : []),
     calls = [],
     listeners = new Set();
@@ -66,7 +66,11 @@ function setup({ saved = false, contains, add, remove } = {}) {
   const context = vm.createContext({
     window,
     document,
-    Spicetify: { React, Platform: { LibraryAPI: native } },
+    Spicetify: {
+      React,
+      ReactComponent: components,
+      Platform: { LibraryAPI: native },
+    },
   });
   vm.runInContext(source + "\nthis.Button = AlbumSaveButton;", context);
   const element = (record) =>
@@ -89,17 +93,18 @@ function setup({ saved = false, contains, add, remove } = {}) {
 test("save and remove reflect Spotify state and wait for each operation", async () => {
   const f = setup();
   const save = await f.findByRole("button", {
-    name: "Save album to Your Library",
+    name: "Save to Your Library",
   });
   assert.equal(save.getAttribute("aria-pressed"), "false");
   await act(async () => fireEvent.click(save));
   const saved = f.getByRole("button", {
-    name: "Remove album from Your Library",
+    name: "Remove from Your Library",
   });
-  assert.equal(saved.textContent, "Saved");
+  assert.equal(saved.textContent, "");
+  assert.ok(saved.querySelector("svg[aria-hidden=true]"));
   assert.equal(saved.getAttribute("aria-pressed"), "true");
   await act(async () => fireEvent.click(saved));
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
   assert.deepEqual(
     f.calls.filter(([method]) => method !== "contains"),
     [
@@ -110,9 +115,7 @@ test("save and remove reflect Spotify state and wait for each operation", async 
 });
 test("an already saved album offers removal without an initial write", async () => {
   const f = setup({ saved: true });
-  assert.ok(
-    await f.findByRole("button", { name: "Remove album from Your Library" }),
-  );
+  assert.ok(await f.findByRole("button", { name: "Remove from Your Library" }));
   assert.deepEqual(f.calls, [["contains", album.uri]]);
 });
 test("checking saved state disables writes until the result is known", async () => {
@@ -123,13 +126,13 @@ test("checking saved state disables writes until the result is known", async () 
   fireEvent.click(checking);
   assert.equal(f.calls.length, 1);
   await act(async () => load.resolve([false]));
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
 });
 test("rapid repeated clicks and optimistic native events cannot confirm an unfinished save", async () => {
   const write = deferred();
   const f = setup({ add: () => write.promise });
   const save = await f.findByRole("button", {
-    name: "Save album to Your Library",
+    name: "Save to Your Library",
   });
   fireEvent.click(save);
   fireEvent.click(save);
@@ -138,7 +141,7 @@ test("rapid repeated clicks and optimistic native events cannot confirm an unfin
   assert.equal(f.getByRole("button").getAttribute("aria-pressed"), "false");
   assert.equal(f.calls.filter(([method]) => method === "add").length, 1);
   await act(async () => write.resolve());
-  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Remove from Your Library" }));
 });
 test("failed saves retain the unsaved state and can be retried", async () => {
   let fail = true;
@@ -148,19 +151,19 @@ test("failed saves retain the unsaved state and can be retried", async () => {
     },
   });
   const initial = await f.findByRole("button", {
-    name: "Save album to Your Library",
+    name: "Save to Your Library",
   });
   await act(async () => fireEvent.click(initial));
   assert.match(
     f.getByRole("alert").textContent,
     /Could not save this album.*Offline/,
   );
-  const save = f.getByRole("button", { name: "Save album to Your Library" });
+  const save = f.getByRole("button", { name: "Save to Your Library" });
   assert.equal(save.getAttribute("aria-pressed"), "false");
   fail = false;
   await act(async () => fireEvent.click(save));
   assert.equal(f.queryByRole("alert"), null);
-  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Remove from Your Library" }));
 });
 test("failed removals retain the saved state", async () => {
   const f = setup({
@@ -170,13 +173,13 @@ test("failed removals retain the saved state", async () => {
     },
   });
   const initial = await f.findByRole("button", {
-    name: "Remove album from Your Library",
+    name: "Remove from Your Library",
   });
   await act(async () => fireEvent.click(initial));
   assert.match(f.getByRole("alert").textContent, /Could not remove/);
   assert.equal(
     f
-      .getByRole("button", { name: "Remove album from Your Library" })
+      .getByRole("button", { name: "Remove from Your Library" })
       .getAttribute("aria-pressed"),
     "true",
   );
@@ -194,23 +197,23 @@ test("a failed saved-state read offers Retry instead of guessing", async () => {
   assert.equal(f.calls.filter(([method]) => method !== "contains").length, 0);
   fail = false;
   await act(async () => fireEvent.click(retry));
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
   assert.equal(f.queryByRole("alert"), null);
 });
 test("Spotify library events update only the displayed album", async () => {
   const f = setup();
-  await f.findByRole("button", { name: "Save album to Your Library" });
+  await f.findByRole("button", { name: "Save to Your Library" });
   await act(async () => f.emit(other.uri, true));
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
   await act(async () => f.emit(album.uri, true));
-  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Remove from Your Library" }));
 });
 test("returning focus rechecks saved state", async () => {
   const f = setup();
-  await f.findByRole("button", { name: "Save album to Your Library" });
+  await f.findByRole("button", { name: "Save to Your Library" });
   f.savedAlbums.add(album.uri);
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Remove from Your Library" }));
 });
 test("a delayed old album lookup cannot overwrite the next album", async () => {
   const load = deferred();
@@ -219,18 +222,18 @@ test("a delayed old album lookup cannot overwrite the next album", async () => {
   });
   await act(async () => f.show(other));
   await act(async () => load.resolve([true]));
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
   assert.equal(f.listeners.size, 1);
 });
 test("completing a save after changing albums does not mark the next album saved", async () => {
   const write = deferred();
   const f = setup({ add: () => write.promise });
   fireEvent.click(
-    await f.findByRole("button", { name: "Save album to Your Library" }),
+    await f.findByRole("button", { name: "Save to Your Library" }),
   );
   await act(async () => f.show(other));
   await act(async () => write.resolve());
-  assert.ok(f.getByRole("button", { name: "Save album to Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Save to Your Library" }));
   assert.equal(f.savedAlbums.has(album.uri), true);
   assert.equal(f.savedAlbums.has(other.uri), false);
 });
@@ -245,4 +248,53 @@ test("unmount removes library and focus subscriptions and ignores late reads", a
   });
   assert.equal(f.calls.length, 1);
   await waitFor(() => assert.equal(f.container.textContent, ""));
+});
+
+test("native Spotify button and tooltip components render the accessible plus/check control", async () => {
+  const ButtonTertiary = ({
+    iconOnly: Icon,
+    size,
+    condensed,
+    semanticColor,
+    ...props
+  }) => {
+    assert.equal(size, "large");
+    assert.equal(condensed, true);
+    return React.createElement(
+      "button",
+      {
+        ...props,
+        "data-encore-id": "buttonTertiary",
+        "data-color": semanticColor,
+      },
+      React.createElement(Icon),
+    );
+  };
+  const TooltipWrapper = ({ label, placement, children }) =>
+    React.createElement(
+      "span",
+      { "data-tooltip": label, "data-placement": placement },
+      children,
+    );
+  const f = setup({ components: { ButtonTertiary, TooltipWrapper } });
+  const button = await f.findByRole("button", { name: "Save to Your Library" });
+  assert.equal(button.getAttribute("data-encore-id"), "buttonTertiary");
+  assert.equal(button.textContent, "");
+  assert.ok(button.querySelector("svg[aria-hidden=true]"));
+  assert.equal(
+    button.parentElement.getAttribute("data-tooltip"),
+    "Save to Your Library",
+  );
+  assert.equal(button.parentElement.getAttribute("data-placement"), "top");
+  assert.equal(button.getAttribute("title"), null);
+  button.focus();
+  await act(async () => fireEvent.click(button));
+  const saved = f.getByRole("button", { name: "Remove from Your Library" });
+  assert.equal(saved, button);
+  assert.equal(document.activeElement, button);
+  assert.equal(saved.getAttribute("data-color"), "textBrightAccent");
+  assert.equal(
+    saved.parentElement.getAttribute("data-tooltip"),
+    "Remove from Your Library",
+  );
 });

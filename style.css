@@ -961,9 +961,41 @@ body.album-mode-immersive > .album-mode-portal {
   vertical-align: top;
   max-width: 100%;
 }
+.album-mode-save-album {
+  margin: 6px 12px 0 0;
+  cursor: pointer;
+}
 .album-mode-save-album[aria-pressed="true"] {
-  border-color: var(--album-accent, #ddd);
-  color: var(--album-accent, #ddd);
+  color: var(--text-bright-accent, #1ed760);
+}
+.album-mode-save-album[aria-pressed="false"] {
+  color: var(--text-subdued, #b3b3b3);
+}
+.album-mode-library-icon {
+  display: block;
+  fill: currentColor;
+}
+.album-mode-save-album:not([data-encore-id]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.album-mode-save-album:not([data-encore-id]):focus-visible {
+  outline: 2px solid var(--text-base, #fff);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+.album-mode-save-album:not([data-encore-id]):not(:disabled):hover {
+  transform: scale(1.04);
+}
+.album-mode-save-album:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 .album-mode-session .album-mode-library-error {
   color: #f1f1f1;

@@ -929,14 +929,14 @@ test("saving in details and listening uses the displayed album without changing 
   await beginListening(f, { progress: 51000 });
   await act(async () =>
     fireEvent.click(
-      await f.findByRole("button", { name: "Save album to Your Library" }),
+      await f.findByRole("button", { name: "Save to Your Library" }),
     ),
   );
-  assert.ok(f.getByRole("button", { name: "Remove album from Your Library" }));
+  assert.ok(f.getByRole("button", { name: "Remove from Your Library" }));
   await openRecord(f, inspectedAlbum);
   await act(async () =>
     fireEvent.click(
-      await f.findByRole("button", { name: "Save album to Your Library" }),
+      await f.findByRole("button", { name: "Save to Your Library" }),
     ),
   );
   assert.deepEqual(writes, [
@@ -951,8 +951,6 @@ test("saving in details and listening uses the displayed album without changing 
       f.getByRole("button", { name: "Now listening · Selected album" }),
     ),
   );
-  assert.ok(
-    await f.findByRole("button", { name: "Remove album from Your Library" }),
-  );
+  assert.ok(await f.findByRole("button", { name: "Remove from Your Library" }));
   assert.deepEqual(f.calls, [album.uri]);
 });
